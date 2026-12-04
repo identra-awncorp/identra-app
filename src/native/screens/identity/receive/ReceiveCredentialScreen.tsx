@@ -1,13 +1,13 @@
 import { Building2, CheckCircle2, Fingerprint, LockKeyhole, SmartphoneNfc } from 'lucide-react-native';
 import type { ResolvedOffer } from '@identra/sdk-app';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader, CredentialIcon, PrimaryButton, ScreenScroll, StatusPill } from '../../../components/AppUiPrimitives';
 import { LoadingOverlay } from '../../../components/LoadingOverlay';
 import { documentNameKeys, documentTypeOf, issuerDisplayName } from '../../../domain/wallet/credentialPresentation';
 import type { WalletApi } from '../../../domain/wallet/walletContainer';
-import { abandonOffer, initialReceiveState, receiveReducer, runAccept, shouldClearPin, type ReceiveEvent, type ReceiveState } from '../../../domain/wallet/walletFlows';
+import { abandonOffer, initialReceiveState, leaveNeedsConfirmation, receiveReducer, runAccept, shouldClearPin, type ReceiveEvent, type ReceiveState } from '../../../domain/wallet/walletFlows';
 import { issuerLines, issuerPortalUrl, issuerViewOf, offerView, sanitizePin, trustPathKey } from '../../../domain/wallet/walletViews';
 import { useI18n } from '../../../i18n';
 import type { AppColors } from '../../../theme';
@@ -74,6 +74,23 @@ export function ReceiveCredentialScreen({
     [wallet],
   );
 
+  // "Hủy", back in the header and the Android back button: on "Thử lại" the code is spent, so ask before leaving.
+  const leave = useCallback(() => {
+    if (!leaveNeedsConfirmation(stateRef.current)) return onClose();
+    Alert.alert(t('wallet.receive.leaveTitle'), t('wallet.receive.leaveBody'), [
+      { text: t('wallet.receive.leaveStay'), style: 'cancel' },
+      { text: t('wallet.receive.leaveGo'), style: 'destructive', onPress: onClose },
+    ]);
+  }, [onClose, t]);
+  useEffect(() => {
+    if (state.phase !== 'resume') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      leave();
+      return true;
+    });
+    return () => sub.remove();
+  }, [state.phase, leave]);
+
   useEffect(() => {
     if (state.phase !== 'checking-device') return;
     let live = true;
@@ -133,14 +150,14 @@ export function ReceiveCredentialScreen({
           disabled={!pinReady}
         />
         {!pinReady ? <Text style={[walletStyles.meta, styles.centerText, { color: colors.textSecondary }]}>{t('wallet.receive.pinIncomplete')}</Text> : null}
-        <TextAction colors={colors} label={t('common.cancel')} onPress={onClose} disabled={state.phase === 'accepting'} />
+        <TextAction colors={colors} label={t('common.cancel')} onPress={leave} disabled={state.phase === 'accepting'} />
       </StickyFooter>
     ) : null;
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.flexFill, { backgroundColor: colors.background }]}>
       <ScreenScroll id={screenIdOf(state)} colors={colors} contentStyle={walletStyles.content} includeBottomInset={!footer}>
-        <AppHeader colors={colors} title={t('wallet.receive.headerTitle')} onBack={onClose} />
+        <AppHeader colors={colors} title={t('wallet.receive.headerTitle')} onBack={leave} />
 
         {state.phase === 'checking-device' || state.phase === 'resolving' ? (
           <View style={walletStyles.center}>

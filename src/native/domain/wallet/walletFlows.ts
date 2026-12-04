@@ -202,6 +202,12 @@ export async function runAccept(session: FlowSession<ReceiveState, ReceiveEvent>
   }
 }
 
+/**
+ * Leaving on "Thử lại" (`resume`) is not free: the code and the PIN are spent, the document may have arrived, and
+ * leaving throws away the key waiting for it. The screen asks first (LG-24); every other phase leaves at once.
+ */
+export const leaveNeedsConfirmation = (state: ReceiveState): boolean => state.phase === 'resume';
+
 /** Leaving the receive screen without the document: the SDK forgets the offer's token and any key waiting for a retried save. */
 export function abandonOffer(state: ReceiveState, lastOffer: ResolvedOffer | null, wallet: Pick<WalletApi, 'offers'>): void {
   const offer = state.phase === 'consent' || state.phase === 'resume' || state.phase === 'accepting' ? state.offer : state.phase === 'accept-failed' ? lastOffer : null;

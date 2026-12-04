@@ -9,6 +9,7 @@ const {
   initialDetailState,
   initialReceiveState,
   initialRestoreState,
+  leaveNeedsConfirmation,
   receiveReducer,
   restoreReducer,
   runAccept,
@@ -80,6 +81,19 @@ describe('receive flow', () => {
     assert.equal(vi, 'Điện thoại này vừa được khôi phục Hãy dọn giấy tờ cũ trước khi nhận giấy tờ mới. Mã nhận của bạn chưa được dùng.');
     assert.equal(translate('vi', 'wallet.receive.openRestore'), 'Mở Khôi phục giấy tờ');
     assert.notEqual(translate('en', 'wallet.receive.openRestore'), 'wallet.receive.openRestore');
+  });
+
+  it('LG-24: leaving asks first only on "Thử lại" (the code is spent and the document may be on its way), never elsewhere', () => {
+    const resume = receiveReducer(accepting, { type: 'accepted', result: failed('NETWORK_ERROR', true, true) });
+    assert.equal(resume.phase, 'resume');
+    assert.equal(leaveNeedsConfirmation(resume), true);
+    // The code is still unused on the PIN step, and nothing is pending while sending, after a failure or a success.
+    const consentAgain = receiveReducer(accepting, { type: 'accepted', result: failed('NETWORK_ERROR', true, false) });
+    const received = receiveReducer(accepting, { type: 'accepted', result: { ok: true, credentialId: 'c1', vct: VCT.diploma, issuerName: 'Trường Mẫu' } });
+    const spent = receiveReducer(accepting, { type: 'accepted', result: failed('ISSUER_ERROR', false, true) });
+    for (const s of [initialReceiveState, ready, consent, accepting, consentAgain, received, spent, { phase: 'needs-restore' }]) assert.equal(leaveNeedsConfirmation(s), false, s.phase);
+    for (const locale of ['vi', 'en']) for (const k of ['leaveTitle', 'leaveBody', 'leaveStay', 'leaveGo']) assert.notEqual(translate(locale, `wallet.receive.${k}`), `wallet.receive.${k}`, `${locale} ${k}`);
+    assert.deepEqual(['leaveTitle', 'leaveBody', 'leaveStay', 'leaveGo'].map((k) => translate('vi', `wallet.receive.${k}`)), ['Rời màn này?', 'Mã nhận đã được dùng. Nếu rời đi, giấy tờ chưa được lưu và bạn phải xin trường mã mới.', 'Ở lại', 'Rời đi']);
   });
 
   it('shows why a code cannot be opened, and lets a network failure be retried', () => {
