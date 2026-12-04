@@ -66,6 +66,22 @@ describe('receive flow', () => {
     assert.equal(receiveReducer(notReady, { type: 'submit' }), notReady);
   });
 
+  it('LG-09: a just-restored phone stops before the code is opened (needs-restore), whatever the key check says', () => {
+    for (const ready of [true, false]) {
+      const stopped = receiveReducer(initialReceiveState, { type: 'device-checked', ready, restored: true });
+      assert.deepEqual(stopped, { phase: 'needs-restore' }, `ready ${ready}`);
+      assert.equal(receiveReducer(stopped, resolvedOk), stopped, 'nothing resolves, so no code or PIN is spent');
+      assert.equal(receiveReducer(stopped, { type: 'submit' }), stopped);
+    }
+    // Not restored (or the start-up state could not be read): the flow is as before.
+    assert.equal(receiveReducer(initialReceiveState, { type: 'device-checked', ready: true, restored: false }).phase, 'resolving');
+    assert.equal(receiveReducer(initialReceiveState, { type: 'device-checked', ready: false, restored: false }).phase, 'device-not-ready');
+    const vi = ['needsRestoreTitle', 'needsRestoreBody', 'needsRestoreCodeSafe'].map((k) => translate('vi', `wallet.receive.${k}`)).join(' ');
+    assert.equal(vi, 'Điện thoại này vừa được khôi phục Hãy dọn giấy tờ cũ trước khi nhận giấy tờ mới. Mã nhận của bạn chưa được dùng.');
+    assert.equal(translate('vi', 'wallet.receive.openRestore'), 'Mở Khôi phục giấy tờ');
+    assert.notEqual(translate('en', 'wallet.receive.openRestore'), 'wallet.receive.openRestore');
+  });
+
   it('shows why a code cannot be opened, and lets a network failure be retried', () => {
     for (const [code, action] of [['OFFER_EXPIRED', 'contact-issuer'], ['OFFER_INVALID', 'scan-again'], ['TRUST_PATH_UNSUPPORTED', 'scan-again'], ['URL_NOT_ALLOWED', 'scan-again'], ['NETWORK_ERROR', 'retry']]) {
       const s = receiveReducer(ready, { type: 'resolved', result: fail(code) });

@@ -16,6 +16,11 @@ export type ReceiveState =
   /** Before anything else: can this phone keep a biometric-protected key? (no code is spent yet) */
   | { phase: 'checking-device' }
   | { phase: 'device-not-ready' }
+  /**
+   * This phone was just restored (the database came over, the data key did not): a document received now
+   * could not be saved after the code and the PIN were spent. Stops before any code is spent (LG-09).
+   */
+  | { phase: 'needs-restore' }
   | { phase: 'resolving' }
   /** The code could not be opened; nothing was created. */
   | { phase: 'resolve-failed'; failure: FailureView }
@@ -45,7 +50,8 @@ export type ReceiveState =
   | { phase: 'accept-failed'; failure: FailureView; issuerUri: string; codeSpent: boolean };
 
 export type ReceiveEvent =
-  | { type: 'device-checked'; ready: boolean }
+  /** `restored`: `getStartupState()` is `restored-device` (read as false when it could not be read). */
+  | { type: 'device-checked'; ready: boolean; restored?: boolean }
   | { type: 'resolved'; result: { ok: true; offer: ResolvedOffer } | WalletFailure }
   | { type: 'submit' }
   | { type: 'accepted'; result: AcceptResult }
@@ -123,7 +129,7 @@ export function receiveReducer(state: ReceiveState, event: ReceiveEvent): Receiv
   switch (event.type) {
     case 'device-checked':
       if (state.phase !== 'checking-device') return state;
-      return event.ready ? { phase: 'resolving' } : { phase: 'device-not-ready' };
+      return event.restored ? { phase: 'needs-restore' } : event.ready ? { phase: 'resolving' } : { phase: 'device-not-ready' };
     case 'resolved':
       if (state.phase !== 'resolving') return state;
       return event.result.ok

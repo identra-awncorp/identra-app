@@ -21,6 +21,7 @@ export default function ReceiveCredentialRoute() {
       wallet={api}
       qrText={qrText}
       checkKeyProtection={isKeyProtectionReady}
+      onOpenRestore={() => router.replace('/wallet-restore')}
       onOpenSettings={() => void Linking.openSettings().catch(() => undefined)}
       onReceived={noteCredentialKeyAuthentication}
       onClose={() => router.replace('/credentials')}

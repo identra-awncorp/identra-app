@@ -1,4 +1,4 @@
-import { Building2, CheckCircle2, Fingerprint, LockKeyhole } from 'lucide-react-native';
+import { Building2, CheckCircle2, Fingerprint, LockKeyhole, SmartphoneNfc } from 'lucide-react-native';
 import type { ResolvedOffer } from '@identra/sdk-app';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
@@ -29,6 +29,7 @@ export function ReceiveCredentialScreen({
   onOpenCredential,
   onOpenPortal,
   onOpenSettings,
+  onOpenRestore,
   onReceived,
 }: {
   colors: AppColors;
@@ -40,6 +41,8 @@ export function ReceiveCredentialScreen({
   onOpenCredential: (credentialId: string) => void;
   onOpenPortal: (url: string) => void;
   onOpenSettings: () => void;
+  /** "Khôi phục giấy tờ": a restored phone must clear its old documents before it receives a new one. */
+  onOpenRestore: () => void;
   /** The platform just verified biometrics for the new key (not called when the last attempt asked for none). */
   onReceived: () => void;
 }) {
@@ -74,13 +77,15 @@ export function ReceiveCredentialScreen({
   useEffect(() => {
     if (state.phase !== 'checking-device') return;
     let live = true;
-    checkKeyProtection()
-      .catch(() => false)
-      .then((ready) => live && dispatch({ type: 'device-checked', ready }));
+    // Before any code is spent: can this phone keep a key, and was it just restored (its old rows cannot be opened)?
+    Promise.all([
+      checkKeyProtection().catch(() => false),
+      wallet.getStartupState().then((s) => s.kind === 'restored-device', () => false),
+    ]).then(([ready, restored]) => live && dispatch({ type: 'device-checked', ready, restored }));
     return () => {
       live = false;
     };
-  }, [state.phase, checkKeyProtection, dispatch]);
+  }, [state.phase, checkKeyProtection, wallet, dispatch]);
 
   useEffect(() => {
     if (state.phase !== 'resolving') return;
@@ -154,6 +159,21 @@ export function ReceiveCredentialScreen({
             </View>
             <View style={walletStyles.actions}>
               <PrimaryButton colors={colors} title={t('wallet.receive.openSettings')} onPress={onOpenSettings} />
+              <TextAction colors={colors} label={t('common.close')} onPress={onClose} />
+            </View>
+          </>
+        ) : null}
+
+        {state.phase === 'needs-restore' ? (
+          <>
+            <View style={styles.intro}>
+              <SmartphoneNfc color={colors.primaryDark} size={40} strokeWidth={1.7} />
+              <Text style={[walletStyles.title, styles.offerTitle, { color: colors.text }]}>{t('wallet.receive.needsRestoreTitle')}</Text>
+              <Text style={[walletStyles.lead, { color: colors.text }]}>{t('wallet.receive.needsRestoreBody')}</Text>
+              <Text style={[walletStyles.lead, { color: colors.textSecondary }]}>{t('wallet.receive.needsRestoreCodeSafe')}</Text>
+            </View>
+            <View style={walletStyles.actions}>
+              <PrimaryButton colors={colors} title={t('wallet.receive.openRestore')} onPress={onOpenRestore} />
               <TextAction colors={colors} label={t('common.close')} onPress={onClose} />
             </View>
           </>
@@ -322,6 +342,8 @@ function screenIdOf(state: ReceiveState): string {
       return 'screen-receive-credential-checking';
     case 'device-not-ready':
       return 'screen-receive-credential-device-not-ready';
+    case 'needs-restore':
+      return 'screen-receive-credential-needs-restore';
     case 'resolve-failed':
       return 'screen-receive-credential-unavailable';
     case 'consent':
