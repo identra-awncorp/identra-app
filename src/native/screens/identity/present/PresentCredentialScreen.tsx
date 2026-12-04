@@ -23,6 +23,7 @@ import {
   type ConsentField,
   type PresentEvent,
   type PresentState,
+  type ShareAttempt,
   type ShareBlock,
 } from '../../../domain/wallet/presentationFlow';
 import type { WalletApi, WalletCredentialSummary } from '../../../domain/wallet/walletContainer';
@@ -58,6 +59,7 @@ export function PresentCredentialScreen({
   onScanAgain,
   onOpenPortal,
   onRecordActivity,
+  onDiscardActivity,
   history,
   shareLocks,
   historyKept,
@@ -72,6 +74,8 @@ export function PresentCredentialScreen({
   onOpenPortal: (url: string) => void;
   /** A history entry with the id of an earlier one replaces it (one entry per request). */
   onRecordActivity: (entry: ActivityLog) => void;
+  /** Drops the provisional record of a first send that left nothing (security re-review G1). */
+  onDiscardActivity?: (id: string) => void;
   /** The sharing history: a delivered share of this same QR reopens locked to what was sent and updates its entry. */
   history: readonly ActivityLog[];
   /** With the history off: the locks of delivered shares, which do the same (never shown). */
@@ -153,10 +157,7 @@ export function PresentCredentialScreen({
   }, [state.phase, dispatch]);
 
   const share = async () => {
-    const result = await actions.share(onSigningStarted);
-    if (!result) return;
-    if (result.outcome !== 'failed') onSigned?.();
-    onRecordActivity(
+    const entryOf = (result: ShareAttempt) =>
       presentationActivityEntry({
         id: result.recordId,
         now: new Date(),
@@ -169,8 +170,12 @@ export function PresentCredentialScreen({
         requestRef: qrText,
         sends: result.sends,
         lockedUntil: result.lockedUntil,
-      }),
-    );
+      });
+    // The lock is stored before anything can leave the phone (M1 across an app kill, security re-review G1).
+    const result = await actions.share(onSigningStarted, (provisional) => onRecordActivity(entryOf(provisional)), onDiscardActivity);
+    if (!result) return;
+    if (result.outcome !== 'failed') onSigned?.();
+    onRecordActivity(entryOf(result));
   };
 
   const decline = () => {

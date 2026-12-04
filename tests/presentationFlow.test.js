@@ -436,6 +436,32 @@ describe('sharing: the screen\'s actions (what is really submitted)', () => {
   const SENT_ENTRY = { id: 'share-1', status: 'pending', title: 'Đã gửi Bằng tốt nghiệp, chưa có kết quả', description: 'Họ và tên, Ngành', sharedClaims: ['ho_ten', 'nganh'] };
   const sentTimes = (n) => ({ ...SENT_ENTRY, description: `Họ và tên, Ngành ·\u00a0Đã\u00a0gửi\u00a0${n}\u00a0lần` });
 
+  it('security re-review G1: the first send stores its "may have been sent" lock BEFORE anything can leave the phone; a send that left nothing drops it', async () => {
+    const run = async (answer) => {
+      const events = [];
+      const wallet = {
+        presentations: {
+          submit: async () => {
+            events.push('submit');
+            if (answer === 'cancel') return fail('USER_CANCELLED');
+            return answer === 'ok' ? { ok: true } : fail(answer);
+          },
+          decline: () => ({ ok: true }),
+        },
+      };
+      const box = { state: resolved(request({ matches: [match('a'), match('b')] })) };
+      const session = { get: () => box.state, dispatch: (e) => (box.state = presentReducer(box.state, e)) };
+      const actions = createPresentationActions(wallet, session, () => 'share-1');
+      const attempt = await actions.share(undefined, (p) => events.push(`lock ${p.recordId} ${p.outcome} ${p.lockedUntil ? 'deadline' : 'none'}`), (id) => events.push(`drop ${id}`));
+      return { events, attempt };
+    };
+    const killed = await run('NETWORK_ERROR');
+    assert.deepEqual(killed.events, ['lock share-1 uncertain deadline', 'submit'], 'the lock is written first: an app killed during the POST keeps it');
+    assert.deepEqual([killed.attempt.recordId, killed.attempt.outcome], ['share-1', 'uncertain'], 'the final record replaces the provisional one');
+    assert.deepEqual((await run('ok')).events, ['lock share-1 uncertain deadline', 'submit']);
+    assert.deepEqual((await run('cancel')).events, ['lock share-1 uncertain deadline', 'submit', 'drop share-1'], 'nothing left the phone: dropped');
+  });
+
   it('a requester that received the document but could not reach CertNet: the history says it was sent, the consent is locked to what was sent', async () => {
     const r = await historyAfter(['503'], ['share']);
     assert.deepEqual(r.logs, [SENT_ENTRY]);

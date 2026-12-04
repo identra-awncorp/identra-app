@@ -86,7 +86,8 @@ export function keepingShareLocks(before: PersistedAppState, after: PersistedApp
   const moved = before.logs
     .filter((log) => !still.has(log.id))
     .map(entryLockOf)
-    .filter((lock): lock is ShareLock => lock !== null && Date.parse(lock.lockedUntil) > nowMs && !held.has(lock.requestRef));
+    // A lock the stored state would refuse to load (no claims) is not written (security re-review G3).
+    .filter((lock): lock is ShareLock => lock !== null && lock.sharedClaims.length > 0 && Date.parse(lock.lockedUntil) > nowMs && !held.has(lock.requestRef));
   if (moved.length === 0) return after.shareLocks !== undefined || before.shareLocks === undefined ? after : { ...after, shareLocks: stored };
   return { ...after, shareLocks: [...stored, ...moved] };
 }
@@ -237,6 +238,16 @@ export function removeDemoDataFromAppState(state: PersistedAppState, nowMs?: num
     credentials: state.credentials.filter((credential) => !credential.isDemo),
     logs: state.logs.filter((log) => !log.isDemo),
   }, nowMs);
+}
+
+/**
+ * A provisional "may have been sent" record (written before the send, security re-review G1) whose
+ * send left nothing: its entry and its lock go. Only for that record id; never a tidying path.
+ */
+export function discardProvisionalShareInAppState(state: PersistedAppState, id: string): PersistedAppState {
+  const logs = state.logs.filter((log) => log.id !== id);
+  const locks = (state.shareLocks ?? []).filter((l) => l.id !== id);
+  return logs.length === state.logs.length && locks.length === (state.shareLocks ?? []).length ? state : { ...state, logs, shareLocks: locks };
 }
 
 /** «Khôi phục dữ liệu demo»: the initial data, keeping every live share lock (UX-003-b). */

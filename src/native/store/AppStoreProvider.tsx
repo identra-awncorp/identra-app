@@ -17,6 +17,7 @@ import {
   markAllActivityLogsReadInAppState,
   removeActivityLogFromAppState,
   removeCredentialActivityFromAppState,
+  discardProvisionalShareInAppState,
   removeDemoDataFromAppState,
   resetDemoDataInAppState,
   updateActivityLogInAppState,
@@ -36,6 +37,8 @@ export interface AppStore extends PersistedAppState {
   addCredential: (credential: Credential) => void;
   addLog: (title: string, description: string, partner: string, type?: ActivityLog['type']) => void;
   addActivityLog: (log: ActivityLog) => void;
+  /** Drops a provisional share record whose send left nothing (security re-review G1). */
+  discardProvisionalShare: (id: string) => void;
   updateActivityLog: (id: string, updates: Partial<ActivityLog>) => void;
   removeActivityLog: (id: string) => void;
   removeCredentialActivity: (credentialId: string) => void;
@@ -132,6 +135,10 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
     [],
   );
 
+  const discardProvisionalShare = useCallback((id: string) => {
+    setState((current) => discardProvisionalShareInAppState(current, id));
+  }, []);
+
   const addActivityLog = useCallback((log: ActivityLog) => {
     setState((current) => addActivityLogToAppState(current, log));
   }, []);
@@ -187,6 +194,7 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
       addCredential,
       addLog,
       addActivityLog,
+      discardProvisionalShare,
       updateActivityLog,
       removeActivityLog,
       removeCredentialActivity,
@@ -205,6 +213,7 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
       addCredential,
       addLog,
       addActivityLog,
+      discardProvisionalShare,
       updateActivityLog,
       removeActivityLog,
       removeCredentialActivity,

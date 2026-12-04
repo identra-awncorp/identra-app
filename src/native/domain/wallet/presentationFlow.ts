@@ -517,8 +517,14 @@ export function createPresentationActions(wallet: Pick<WalletApi, 'presentations
   let inFlight = false;
   let record: { request: ResolvedPresentation; entry: ShareRecord } | null = null;
   return {
-    /** `onSubmit`: right before the signing key is used (its biometric prompt follows). */
-    async share(onSubmit?: () => void): Promise<ShareAttempt | null> {
+    /**
+     * `onSubmit`: right before the signing key is used (its biometric prompt follows). On the first
+     * send of a request, `onSending` gets a provisional "may have been sent" attempt BEFORE anything
+     * can leave the phone, so that its lock is stored even if the app dies while the answer is on
+     * its way (M1, security re-review G1); the returned attempt then replaces it (same record id),
+     * or, when nothing was sent, `onNothingSent` gets its record id to drop it.
+     */
+    async share(onSubmit?: () => void, onSending?: (provisional: ShareAttempt) => void, onNothingSent?: (recordId: string) => void): Promise<ShareAttempt | null> {
       const s = session.get();
       if (inFlight || s.phase !== 'consent' || shareBlock(s) !== null) return null;
       inFlight = true;
@@ -527,6 +533,17 @@ export function createPresentationActions(wallet: Pick<WalletApi, 'presentations
         const reachedBefore = s.delivered;
         session.dispatch({ type: 'submit' });
         onSubmit?.();
+        const match = s.request.matches.find((m) => m.credentialId === choice.credentialId)!;
+        const claims = [...match.claimSets.find((c) => c.index === choice.claimSetIndex)!.claims];
+        let provisional: ShareRecord | null = null;
+        if (!reachedBefore && !s.record && onSending) {
+          provisional = record?.request === s.request ? record.entry : { id: newRecordId(), lockedUntil: new Date(now() + PIN_MS).toISOString() };
+          record = { request: s.request, entry: provisional };
+          onSending({
+            recordId: provisional.id, outcome: 'uncertain', documentNameKey: documentNameKeys[documentTypeOf(match.vct)], request: s.request, credentialId: choice.credentialId,
+            claims, sends: s.sends + 1, lockedUntil: provisional.lockedUntil,
+          });
+        }
         let result: { ok: true } | WalletFailure | { ok: false; code: FailureCode; delivered?: true; notSent?: true };
         try {
           result = await wallet.presentations.submit(s.request, choice);
@@ -536,16 +553,16 @@ export function createPresentationActions(wallet: Pick<WalletApi, 'presentations
         session.dispatch({ type: 'submitted', result });
         // The answer left the phone: received (ok, delivered) or maybe received (no confirmation).
         const posted = result.ok || wasDelivered(result) || (MAYBE_SENT_CODES.has(result.code) && !wasNotSent(result));
+        if (!posted && provisional) onNothingSent?.(provisional.id);
         let outcome = shareOutcomeOf(session.get());
         if (posted) outcome = result.ok ? 'success' : wasDelivered(result) || (reachedBefore && !s.maybeSent) ? 'delivered' : 'uncertain';
         else if (reachedBefore) return null;
         if (!outcome) return null;
         const entry = s.record ?? (record?.request === s.request ? record.entry : { id: newRecordId(), lockedUntil: new Date(now() + PIN_MS).toISOString() });
         record = { request: s.request, entry };
-        const match = s.request.matches.find((m) => m.credentialId === choice.credentialId)!;
         return {
           recordId: entry.id, outcome, documentNameKey: documentNameKeys[documentTypeOf(match.vct)], request: s.request, credentialId: choice.credentialId,
-          claims: [...match.claimSets.find((c) => c.index === choice.claimSetIndex)!.claims], sends: s.sends + (posted ? 1 : 0), lockedUntil: entry.lockedUntil,
+          claims, sends: s.sends + (posted ? 1 : 0), lockedUntil: entry.lockedUntil,
         };
       } finally {
         inFlight = false;
