@@ -37,7 +37,7 @@ export type ReceiveState =
    * `issuerDid`: the DID path (ADR-0020), whose issuer has no name. `keyAuthenticated`: the person
    * just passed the biometric prompt for the new key (the access gate may trust it for a moment).
    */
-  | { phase: 'received'; credentialId: string; vct: string; issuerName: string | null; issuerDid: string | null; issuerUri: string; status: 'valid' | 'unknown'; keyAuthenticated: boolean }
+  | { phase: 'received'; credentialId: string; vct: string; issuerName: string | null; issuerDid: string | null; issuerDisplayName?: string | null; issuerUri: string; status: 'valid' | 'unknown'; keyAuthenticated: boolean }
   /**
    * Final: nothing was saved and this offer cannot complete; a new code is needed. `codeSpent`:
    * the code is known to be used (redeemed by this wallet, or the issuer says it is gone).
@@ -149,6 +149,8 @@ export function receiveReducer(state: ReceiveState, event: ReceiveEvent): Receiv
           vct: event.result.vct,
           issuerName: issuerDid ? null : event.result.issuerName,
           issuerDid,
+          // The CertNet name of the receipt's own check (DID path only); the screen shows it only with the identifier.
+          ...(issuerDid ? { issuerDisplayName: typeof event.result.issuerDisplayName === 'string' ? event.result.issuerDisplayName : null } : {}),
           issuerUri: state.offer.issuerUri,
           status,
           keyAuthenticated: state.keyPrompt,
@@ -221,7 +223,7 @@ export type DetailState =
 export type DetailEvent =
   | { type: 'loaded'; result: { ok: true; credential: CredentialDetails } | Failed }
   | { type: 'refresh' }
-  | { type: 'refreshed'; result: { ok: true; status: CredentialDetails['status']; checks?: Check[]; checkedAt?: string; lastValidAt?: string | null } | Failed; checkedAt: string }
+  | { type: 'refreshed'; result: { ok: true; status: CredentialDetails['status']; checks?: Check[]; checkedAt?: string; lastValidAt?: string | null; issuerDisplayName?: string | null } | Failed; checkedAt: string }
   | { type: 'remove' }
   | { type: 'removed'; result: { ok: true } | Failed }
   | { type: 'failed'; code: FailureCode };
@@ -255,7 +257,13 @@ export function detailReducer(state: DetailState, event: DetailEvent): DetailSta
             refreshing: false,
             refreshChecks: event.result.checks ?? null,
             lastValidAt: event.result.lastValidAt === undefined ? state.lastValidAt : event.result.lastValidAt,
-            details: { ...state.details, status: event.result.status, statusCheckedAt: event.result.checkedAt ?? event.checkedAt },
+            details: {
+              ...state.details,
+              status: event.result.status,
+              statusCheckedAt: event.result.checkedAt ?? event.checkedAt,
+              // The name is the one of THIS check (the SDK keeps none): a DID document with no name in the answer shows none.
+              ...(state.details.trustPath === 'did' ? { issuerDisplayName: event.result.issuerDisplayName ?? null } : {}),
+            },
           }
         : { ...state, refreshing: false, refreshFailure: failureView(event.result.code) };
     case 'remove':

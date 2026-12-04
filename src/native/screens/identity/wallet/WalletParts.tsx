@@ -1,10 +1,11 @@
 // Small building blocks shared by the wallet screens (receive, list, detail, restore).
 import { CircleAlert } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { FailureView } from '../../../domain/wallet/walletMessages';
+import type { IssuerLine } from '../../../domain/wallet/walletViews';
 import { useI18n } from '../../../i18n';
 import type { AppColors } from '../../../theme';
 import { border, radius, spacing, touchTarget, typography } from '../../../theme';
@@ -40,6 +41,50 @@ export function StickyFooter({ colors, children }: { colors: AppColors; children
 
 export function Panel({ colors, children, style }: { colors: AppColors; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }, style]}>{children}</View>;
+}
+
+/**
+ * The issuer lines `issuerLines` decided (the screens never choose which lines): a CertNet name is
+ * outside text of up to 120 characters, so it wraps (and breaks a long unbroken word) inside its
+ * column and, with `nameLines`, ends in "…" after that many lines; the other lines are never clipped.
+ * `compact`: under a document's own name (a list row, the received card), where a larger name would read as part of it.
+ */
+export function IssuerLines({ colors, lines, nameLines, compact = false, textStyle }: { colors: AppColors; lines: IssuerLine[]; nameLines?: number; compact?: boolean; textStyle?: StyleProp<TextStyle> }) {
+  return (
+    <>
+      {lines.map((line) =>
+        line.kind === 'name' ? (
+          <Text key={line.kind} numberOfLines={nameLines} ellipsizeMode="tail" style={[compact ? walletStyles.label : walletStyles.value, compact && styles.compactName, textStyle, { color: colors.text }]}>
+            {line.text}
+          </Text>
+        ) : (
+          <Text key={line.kind} style={[walletStyles.meta, textStyle, { color: colors.textSecondary }]}>
+            {line.text}
+          </Text>
+        ),
+      )}
+    </>
+  );
+}
+
+/** How long a wait lasts before the screen says it is still waiting (a spinner alone reads as frozen after this). */
+export const SLOW_WAIT_MS = 4000;
+
+/** A line that appears under a spinner once `active` has lasted SLOW_WAIT_MS: the wallet is still waiting, and for what. */
+export function WaitingNote({ colors, active, message, centered = false }: { colors: AppColors; active: boolean; message: string; centered?: boolean }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!active) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [active]);
+  if (!active || !slow) return null;
+  return (
+    <Text accessibilityLiveRegion="polite" style={[walletStyles.meta, centered && { textAlign: 'center' }, { color: colors.textSecondary }]}>
+      {message}
+    </Text>
+  );
 }
 
 /** What failed, in one or two sentences, inside the block that failed (never a raw code). */
@@ -161,6 +206,7 @@ const styles = StyleSheet.create({
   noticeText: { flex: 1, gap: spacing.xs },
   noticeTitle: { fontSize: typography.size.md, lineHeight: 22, fontWeight: typography.weight.bold },
   noticeBody: { fontSize: typography.size.sm, lineHeight: 21 },
+  compactName: { marginTop: 2 },
   textAction: { minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
   textActionLabel: { fontSize: typography.size.md, fontWeight: typography.weight.bold },
   pinArea: { paddingVertical: spacing.xs },

@@ -26,12 +26,12 @@ import {
 } from '../../../domain/wallet/presentationFlow';
 import type { WalletApi, WalletCredentialSummary } from '../../../domain/wallet/walletContainer';
 import { failureCodeOfError, MAYBE_SENT_CODES } from '../../../domain/wallet/walletMessages';
-import { formatWalletDate, issuerPortalUrl, issuerText, MASKED_VALUE, trustPathKey, type Locale } from '../../../domain/wallet/walletViews';
+import { formatWalletDate, issuerLines, issuerPortalUrl, MASKED_VALUE, trustPathKey, type Locale } from '../../../domain/wallet/walletViews';
 import { useI18n, type I18nKey } from '../../../i18n';
 import type { AppColors } from '../../../theme';
 import { border, radius, spacing, typography } from '../../../theme';
 import type { ActivityLog, ShareLock } from '../../../types';
-import { FailureNotice, Panel, StickyFooter, TextAction, useAnnouncement, useRevealedWhileActive, walletStyles } from '../wallet/WalletParts';
+import { FailureNotice, IssuerLines, Panel, StickyFooter, TextAction, useAnnouncement, useRevealedWhileActive, WaitingNote, walletStyles } from '../wallet/WalletParts';
 
 /** Why sharing is impossible now, with its sentence (the untrusted step is not a stop). */
 const STOP_SENTENCES: Record<Exclude<ShareBlock, 'untrusted'>, I18nKey> = {
@@ -228,6 +228,8 @@ export function PresentCredentialScreen({
           <View style={walletStyles.center}>
             <ActivityIndicator color={colors.primaryDark} size="large" />
             <Text style={[walletStyles.lead, { color: colors.text }]}>{t('wallet.present.checking')}</Text>
+            {/* Naming a CertNet issuer asks CertNet for each such document: with CertNet slow this waits, and says so. */}
+            <WaitingNote colors={colors} active centered message={t('wallet.present.checkingSlow')} />
           </View>
         ) : null}
 
@@ -371,7 +373,7 @@ function ConsentBody({
   const { request } = state;
   const trusted = request.verifier.trusted ? request.verifier : null;
   const purpose = purposeText(request, locale);
-  const choices = documentChoices(request, Object.fromEntries(Object.entries(summaries).map(([id, s]) => [id, s.issuerUri])), locale);
+  const choices = documentChoices(request, Object.fromEntries(Object.entries(summaries).map(([id, s]) => [id, s.issuerUri])), locale, state.statuses);
   const choice = currentChoice(state, claims, locale);
   const shared = [...choice.required, ...choice.optional];
   const left = secondsLeft(request.expiresAt, now);
@@ -454,7 +456,7 @@ function ConsentBody({
                 <CredentialIcon icon="graduation" boxSize={44} size={24} colors={colors} />
                 <View style={styles.flex}>
                   <Text style={[walletStyles.value, { color: colors.text }]}>{t(c.nameKey)}</Text>
-                  <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{issuerText(c, t)}</Text>
+                  <IssuerLines colors={colors} lines={issuerLines(c, t)} nameLines={3} compact />
                   <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t(trustPathKey(c))}</Text>
                   {summaries[c.credentialId] ? (
                     <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t('wallet.list.receivedOn', { date: formatWalletDate(summaries[c.credentialId]!.createdAt, locale) })}</Text>

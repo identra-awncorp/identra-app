@@ -56,7 +56,7 @@ configures it, stores one column and says on screen which path was used.
   column; the SDK binds it to the ciphertext.
 - **What the screens say** (`walletViews.ts`: `issuerViewOf`, `issuerText`, `issuerIdText`, `trustPathKey`,
   `statusSentenceKeys`): X.509 keeps the trust-list name and adds "Nơi cấp nhận diện qua chứng nhận số";
-  the DID path never shows a name (not the issuer's own, not its web origin, not `knownIssuers`,
+  the DID path shows no name of its own making (not the issuer's own, not its web origin, not `knownIssuers`,
   not the name cache, all keyed by issuer URL, which both paths share; `withIssuerNames` in the
   container): "Mã nơi cấp <id>" and "Nơi cấp tra cứu qua CertNet" ("(mạng thử nghiệm)" for `local` /
   `testnet`). The path line names how the issuer is looked up, never the outcome: only the status pill
@@ -65,8 +65,23 @@ configures it, stores one column and says on screen which path was used.
   relies on who the issuer is: the offer, the received screen, the share consent, the detail. Dense
   surfaces (list card, wallet home): whole up to 41 characters, beyond that the first 20 and last 20
   around "…", never clipped; the card opens the detail, which shows it whole. The detail screen has
-  "Cách xác minh nơi cấp": what CertNet is, why there is no name, the full identifier (selectable,
+  "Cách xác minh nơi cấp": what CertNet is, why there is no name (or that names are not unique), the full identifier (selectable,
   to compare with the issuer's own) and a test-network note.
+- **The CertNet name of a DID issuer** (ADR-0020 decision 13; the SDK's `issuerDisplayName`, already
+  sanitised, 1 to 120 characters). The wallet never stores it: each SDK call (`offers.accept`,
+  `credentials.get`, `credentials.refreshStatus`, `presentations.resolve`) asks CertNet at that moment,
+  so a hanging CertNet delays those calls by up to ~10 s and then answers `null`. ONE rule
+  (`walletViews.ts`: `issuerViewOf` decides if there is a name, `issuerLines` which lines, `IssuerLines` draws
+  them): with a name, the name, "Tên do bên công nhận ghi trên CertNet" and the complete "Mã nơi cấp <id>" (the
+  name is not unique); without one, exactly the line there was. The name is shown only when the document's
+  state is `verified` or `unknown` (`NAME_STATES`): not for a document that is invalid, revoked, suspended or
+  expired (the SDK still answers a name for those when the issuer is recognised), and not when the state is
+  not read yet. A re-check replaces the name with its own answer (`detailReducer`), so a name from an
+  earlier call is never kept. Never taken from the issuer's metadata, the offer, the trust list or the
+  known-issuer table. Shown on the received screen, the detail (full name, wrapped, in the card) and the
+  share consent (3 lines, then "…"; the detail shows the whole name); NOT on the list card and the
+  wallet home (the list asks CertNet nothing). While the SDK waits: the detail's loading and re-check
+  and the sharing's "checking" say after 4 s that the wallet is still waiting (`WaitingNote`).
 - **States**: valid; not checked yet because CertNet did not answer (status `unknown`, the detail
   says it was CertNet, "Kiểm tra lại" retries); issuer no longer recognised (`invalid`, "Nơi cấp
   hiện không được công nhận qua CertNet…"); issuer DID not resolvable at receipt (SDK

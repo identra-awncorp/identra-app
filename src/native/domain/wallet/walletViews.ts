@@ -43,7 +43,21 @@ export interface IssuerView {
   issuerName: string;
   /** DID path: the full identifier, for a person to compare; null on the X.509 path. */
   issuerDid: string | null;
+  /**
+   * DID path only: the name the recognising body wrote on CertNet (ADR-0020 decision 13), as the
+   * SDK's own lookup of this moment returned it; else null. Never the issuer's own claim. Only set
+   * for a document whose state allows it (`NAME_STATES`): the screens show it ALONGSIDE the
+   * identifier (`issuerLines`), never instead of it.
+   */
+  issuerDisplayName: string | null;
 }
+
+/**
+ * The states in which a CertNet name is shown. A document that failed its checks ("not valid",
+ * which includes "issuer not recognised"), is revoked, suspended or expired shows the identifier
+ * alone. A state not known yet shows no name either (a screen that has not read it).
+ */
+export const NAME_STATES: readonly CredentialStatus[] = ['verified', 'unknown'];
 
 /** The part of a CertNet identifier after `did:certnet:<network>:`, complete. */
 export function issuerIdOf(did: string): string {
@@ -69,16 +83,42 @@ export function issuerIdText(id: string, surface: IssuerIdSurface): string {
   return surface === 'dense' && id.length > ISSUER_ID_DENSE_MAX ? `${id.slice(0, ISSUER_ID_KEEP)}…${id.slice(-ISSUER_ID_KEEP)}` : id;
 }
 
-export function issuerViewOf(s: { issuerUri: string; issuerName: string | null; trustPath?: TrustPath; issuerDid?: string | null }, locale: Locale): IssuerView {
+/**
+ * `issuerDisplayName` (the SDK's, DID path only) and `status` (the document's state on this screen)
+ * together decide the CertNet name; `issuerName` (the issuer's own or the trust list's) is never it.
+ */
+export function issuerViewOf(
+  s: { issuerUri: string; issuerName: string | null; trustPath?: TrustPath; issuerDid?: string | null; issuerDisplayName?: unknown; status?: CredentialStatus | null },
+  locale: Locale,
+): IssuerView {
   if (s.trustPath === 'did' || typeof s.issuerDid === 'string') {
-    return { trustPath: 'did', issuerName: issuerIdOf(s.issuerDid ?? ''), issuerDid: s.issuerDid ?? null };
+    const named = typeof s.issuerDisplayName === 'string' && s.issuerDisplayName.trim() !== '' && s.status != null && NAME_STATES.includes(s.status);
+    return { trustPath: 'did', issuerName: issuerIdOf(s.issuerDid ?? ''), issuerDid: s.issuerDid ?? null, issuerDisplayName: named ? (s.issuerDisplayName as string) : null };
   }
-  return { trustPath: 'x509', issuerName: issuerLabel(s.issuerUri, s.issuerName, locale), issuerDid: null };
+  return { trustPath: 'x509', issuerName: issuerLabel(s.issuerUri, s.issuerName, locale), issuerDid: null, issuerDisplayName: null };
 }
 
 /** The issuer line under a document's name: the name, or "Issuer ID <id>" on the DID path, shown by `issuerIdText`. */
 export function issuerText(v: Pick<IssuerView, 'trustPath' | 'issuerName'>, t: (key: I18nKey, params?: Record<string, string>) => string, surface: IssuerIdSurface = 'complete'): string {
   return v.trustPath === 'did' ? t('wallet.trustPath.issuerId', { id: issuerIdText(v.issuerName, surface) }) : v.issuerName;
+}
+
+export interface IssuerLine {
+  /** `name`: the CertNet name (outside text, up to 120 characters); `note`: where it comes from; `issuer`: the name on the X.509 path, or the identifier on the DID path. */
+  kind: 'name' | 'note' | 'issuer';
+  text: string;
+}
+
+/**
+ * THE rule for the issuer lines of a DID or X.509 document on the screens that show who issued it
+ * (the received screen, the detail, the share consent): the X.509 path and a DID with no name show
+ * the one line they always did. A DID with a CertNet name shows the name, one line saying who wrote
+ * it, and the identifier as always, complete (the name is not unique; ADR-0020 decision 13).
+ */
+export function issuerLines(v: IssuerView, t: (key: I18nKey, params?: Record<string, string>) => string, surface: IssuerIdSurface = 'complete'): IssuerLine[] {
+  const issuer: IssuerLine = { kind: 'issuer', text: issuerText(v, t, surface) };
+  if (v.trustPath !== 'did' || v.issuerDisplayName === null) return [issuer];
+  return [{ kind: 'name', text: v.issuerDisplayName }, { kind: 'note', text: t('wallet.trustPath.nameFromCertNet') }, issuer];
 }
 
 /** Whether the identifier belongs to a CertNet test network (local or testnet), which the screens say. */
@@ -183,13 +223,15 @@ export interface CredentialListItem extends IssuerView {
   status: CredentialStatus;
 }
 
-export function credentialListItem(summary: WalletCredentialSummary, locale: Locale): CredentialListItem {
+/** A summary of the list (no CertNet name: the list asks CertNet nothing) or the details of one document (`issuerDisplayName`). */
+export function credentialListItem(summary: WalletCredentialSummary & { issuerDisplayName?: string | null }, locale: Locale): CredentialListItem {
+  const status = credentialStatusFromVault(summary.status);
   return {
     id: summary.id,
     nameKey: documentNameKeys[documentTypeOf(summary.vct)],
-    ...issuerViewOf(summary, locale),
+    ...issuerViewOf({ ...summary, status }, locale),
     receivedDate: formatWalletDate(summary.createdAt, locale),
-    status: credentialStatusFromVault(summary.status),
+    status,
   };
 }
 
@@ -211,7 +253,7 @@ const SENSITIVE: readonly string[] = ['ngay_sinh', 'ma_sinh_vien', 'so_hieu_bang
 
 export function credentialDetailView(details: CredentialDetails, locale: Locale): CredentialDetailView {
   return {
-    ...credentialListItem({ ...details, issuerName: details.issuerName }, locale),
+    ...credentialListItem(details, locale),
     issuedDate: formatWalletDate(details.iat, locale),
     statusCheckedDate: formatWalletDate(details.statusCheckedAt, locale),
     fields: displayClaims(details.vct, details.claims, locale),

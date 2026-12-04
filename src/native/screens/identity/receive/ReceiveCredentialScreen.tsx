@@ -8,11 +8,11 @@ import { LoadingOverlay } from '../../../components/LoadingOverlay';
 import { documentNameKeys, documentTypeOf, issuerDisplayName } from '../../../domain/wallet/credentialPresentation';
 import type { WalletApi } from '../../../domain/wallet/walletContainer';
 import { abandonOffer, initialReceiveState, receiveReducer, runAccept, shouldClearPin, type ReceiveEvent, type ReceiveState } from '../../../domain/wallet/walletFlows';
-import { issuerPortalUrl, issuerText, issuerViewOf, offerView, sanitizePin, trustPathKey } from '../../../domain/wallet/walletViews';
+import { issuerLines, issuerPortalUrl, issuerViewOf, offerView, sanitizePin, trustPathKey } from '../../../domain/wallet/walletViews';
 import { useI18n } from '../../../i18n';
 import type { AppColors } from '../../../theme';
 import { spacing } from '../../../theme';
-import { FailureNotice, Panel, PinCodeInput, StickyFooter, TextAction, useAnnouncement, walletStyles } from '../wallet/WalletParts';
+import { FailureNotice, IssuerLines, Panel, PinCodeInput, StickyFooter, TextAction, useAnnouncement, walletStyles } from '../wallet/WalletParts';
 
 /**
  * "Nhận giấy tờ": first whether this phone can protect a key at all (before any code is spent),
@@ -110,7 +110,7 @@ export function ReceiveCredentialScreen({
   const pinReady = resuming || !view?.pin || pin.length === view.pin.length;
   // Verifying again a document that already arrived (its issuer could not be checked) creates no key: no prompt.
   const asksForKey = state.phase === 'resume' ? state.failure.code !== 'DID_RESOLUTION_UNAVAILABLE' : state.phase !== 'accepting' || state.keyPrompt;
-  const received = state.phase === 'received' ? issuerViewOf(state, locale) : null;
+  const received = state.phase === 'received' ? issuerViewOf({ ...state, status: state.status === 'valid' ? 'verified' : 'unknown' }, locale) : null;
 
   // On resume the SDK keeps the access token: no PIN is sent again (acceptInput).
   const submit = () => runAccept({ get: () => stateRef.current, dispatch }, wallet, pin, view?.pin?.length ?? null);
@@ -258,7 +258,7 @@ export function ReceiveCredentialScreen({
                 <CredentialIcon icon="graduation" boxSize={48} size={26} colors={colors} />
                 <View style={styles.flex}>
                   <Text style={[walletStyles.value, { color: colors.text }]}>{t(documentNameKeys[documentTypeOf(state.vct)])}</Text>
-                  <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{issuerText(received, t)}</Text>
+                  <IssuerLines colors={colors} lines={issuerLines(received, t)} nameLines={3} compact />
                   <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t(trustPathKey(received))}</Text>
                   <View style={styles.pillRow}>
                     <StatusPill status={state.status === 'unknown' ? 'unknown' : 'verified'} compact colors={colors} />
@@ -266,11 +266,11 @@ export function ReceiveCredentialScreen({
                 </View>
               </View>
               {received.trustPath === 'did' ? (
-                // First place a person meets CertNet: what it is, and why there is no name.
+                // First place a person meets CertNet: what it is, and why the name is (or is not) there.
                 <>
                   <View style={[walletStyles.divider, { backgroundColor: colors.border }]} />
                   <Text style={[walletStyles.meta, styles.panelNote, { color: colors.textSecondary }]}>
-                    {t('wallet.trustPath.certNetMeaning')} {t('wallet.trustPath.didNoName')}
+                    {t('wallet.trustPath.certNetMeaning')} {t(received.issuerDisplayName === null ? 'wallet.trustPath.didNoName' : 'wallet.trustPath.nameNotUnique')}
                   </Text>
                 </>
               ) : null}

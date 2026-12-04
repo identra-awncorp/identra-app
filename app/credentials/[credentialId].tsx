@@ -33,7 +33,7 @@ export default function CredentialDetailRoute() {
 function CredentialDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const store = useAppStore();
   const { colors } = useAppRouterState();
-  const { state, view, refresh, remove, retry } = useCredentialDetail(id);
+  const { state, view, viaCertNet, refresh, remove, retry } = useCredentialDetail(id);
 
   const { removeCredentialActivity } = store;
   useEffect(() => {
@@ -48,6 +48,7 @@ function CredentialDetail({ id, onBack }: { id: string; onBack: () => void }) {
       colors={colors}
       state={state}
       view={view}
+      viaCertNet={viaCertNet}
       hideSensitive={store.settings.hideSensitiveData}
       shares={store.logs.filter((log) => log.type === 'share' && log.credentialId === id).sort((a, b) => b.timestamp.localeCompare(a.timestamp))}
       onBack={onBack}

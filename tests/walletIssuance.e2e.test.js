@@ -19,7 +19,7 @@ const { createAsyncStorageSeenStore } = require('../.tmp-test/src/native/data/wa
 const { createSqliteCredentialRepository } = require('../.tmp-test/src/native/data/wallet/credentialRepository');
 const { credentialOfferQrText, parseQrScanValue } = require('../.tmp-test/src/native/domain/scan/qrScan');
 const { initialReceiveState, receiveReducer, runAccept, shouldClearPin, detailReducer, initialDetailState } = require('../.tmp-test/src/native/domain/wallet/walletFlows');
-const { credentialDetailView, credentialListItems, issuerIdOf, offerView, statusSentenceKeys } = require('../.tmp-test/src/native/domain/wallet/walletViews');
+const { credentialDetailView, credentialListItems, issuerIdOf, issuerLines, issuerViewOf, offerView, statusSentenceKeys } = require('../.tmp-test/src/native/domain/wallet/walletViews');
 const { translate } = require('../.tmp-test/src/native/i18n');
 const { createPresentationActions, initialPresentState, presentationActivityEntry, presentReducer, sentShareOf } = require('../.tmp-test/src/native/domain/wallet/presentationFlow');
 const { addActivityLogToAppState } = require('../.tmp-test/src/native/domain/app-store/appStoreStateService');
@@ -267,6 +267,86 @@ describe('the app wallet receives a diploma from a DID issuer through CertNet (A
     world.gateway.state.recognition = 'rejected';
     assert.deepEqual(await refresh(), ['invalid', ['identity.detail.statuses.invalid.description', 'wallet.didPath.ISSUER_NOT_TRUSTED']]);
     assert.equal(translate('vi', 'wallet.didPath.ISSUER_NOT_TRUSTED'), 'Nơi cấp hiện không được công nhận qua CertNet cho loại giấy tờ này.');
+  });
+
+  it('shows the name the recognising body wrote on CertNet, with the DID: at receipt, on opening and on a re-check; none when CertNet gives none, is unreachable, or the issuer is not recognised', async () => {
+    const world = await createWorld(listener, { did: {} });
+    const did = world.didSigner.kid.split('#')[0];
+    const phone = appWallet(world, { dpki: true });
+    const t = (key, params) => translate('vi', key, params);
+    const { offerUri: qr, txCode } = await world.offer();
+    const { box, session } = await receiveScreen(phone.wallet, qr);
+    await runAccept(session, phone.wallet, txCode, 6);
+    assert.equal(box.state.phase, 'received', JSON.stringify(box.state));
+    const NAME = world.gateway.state.displayName;
+    assert.equal(typeof NAME, 'string');
+    const shownAtReceipt = issuerViewOf({ ...box.state, status: 'verified' }, 'vi');
+    assert.deepEqual(issuerLines(shownAtReceipt, t).map((l) => l.text), [NAME, 'Tên do bên công nhận ghi trên CertNet', `Mã nơi cấp ${issuerIdOf(did)}`]);
+
+    const id = box.state.credentialId;
+    const opened = async () => {
+      const result = await phone.wallet.credentials.get(id);
+      return credentialDetailView(result.credential, 'vi');
+    };
+    // Opened: the name of this call, with the identifier.
+    let view = await opened();
+    assert.deepEqual(issuerLines(view, t).map((l) => l.kind), ['name', 'note', 'issuer']);
+    assert.equal(view.issuerDisplayName, NAME);
+    assert.equal(view.issuerDid, did);
+    // No name in the registry, or one the SDK refuses (121 characters; a right-to-left override): the identifier alone.
+    for (const unusable of [null, 'x'.repeat(121), 'Tên\u202Eđảo', '   ']) {
+      world.gateway.state.displayName = unusable;
+      view = await opened();
+      assert.equal(view.issuerDisplayName, null, JSON.stringify(unusable));
+      assert.deepEqual(issuerLines(view, t), [{ kind: 'issuer', text: `Mã nơi cấp ${issuerIdOf(did)}` }]);
+    }
+    // The name is asked for each time, never kept: a new name shows, and CertNet unreachable shows none (not the last one).
+    world.gateway.state.displayName = 'Tên mới của nơi cấp';
+    assert.equal((await opened()).issuerDisplayName, 'Tên mới của nơi cấp');
+    world.gateway.state.down = true;
+    assert.equal((await opened()).issuerDisplayName, null, 'CertNet unreachable now: no remembered name');
+    world.gateway.state.down = false;
+    world.gateway.state.tirDown = true;
+    assert.equal((await opened()).issuerDisplayName, null, 'the registry unreachable now');
+    world.gateway.state.tirDown = false;
+
+    // A re-check carries the name of its own check, and none once the issuer is not recognised: `rejected` and `unrecognized`
+    // (wrong kind of document, outside the recognition period) are both the "not recognised for this kind of document" outcome.
+    world.gateway.state.displayName = NAME;
+    let detail = detailReducer(initialDetailState, { type: 'loaded', result: await phone.wallet.credentials.get(id) });
+    const refresh = async () => {
+      detail = detailReducer(detail, { type: 'refresh' });
+      detail = detailReducer(detail, { type: 'refreshed', result: await phone.wallet.credentials.refreshStatus(id), checkedAt: world.clock.now().toISOString() });
+      const v = credentialDetailView(detail.details, 'vi');
+      return [v.status, v.issuerDisplayName, statusSentenceKeys(v.status, v.trustPath, detail.refreshChecks)];
+    };
+    assert.deepEqual(await refresh(), ['verified', NAME, ['identity.detail.statuses.verified.description']]);
+    for (const recognition of ['rejected', 'unrecognized']) {
+      world.gateway.state.recognition = recognition;
+      assert.deepEqual(await refresh(), ['invalid', null, ['identity.detail.statuses.invalid.description', 'wallet.didPath.ISSUER_NOT_TRUSTED']], recognition);
+      assert.equal(issuerLines(credentialDetailView(detail.details, 'vi'), t).length, 1, recognition);
+    }
+    world.gateway.state.recognition = 'recognized';
+    world.gateway.state.tirDown = true;
+    const [status, name, sentences] = await refresh();
+    assert.deepEqual([status, name, sentences], ['unknown', null, ['wallet.didPath.TRUST_LIST_UNAVAILABLE']], 'not checked: the earlier name is not kept');
+    world.gateway.state.tirDown = false;
+    assert.deepEqual(await refresh(), ['verified', NAME, ['identity.detail.statuses.verified.description']]);
+  });
+
+  it('an issuer the registry answers rejected or unrecognized at receipt: nothing saved, said as "not recognised for this kind of document", no name, not as a network problem', async () => {
+    for (const recognition of ['rejected', 'unrecognized']) {
+      const world = await createWorld(listener, { did: {} });
+      world.gateway.state.recognition = recognition;
+      const phone = appWallet(world, { dpki: true });
+      const { offerUri: qr, txCode } = await world.offer();
+      const { box, session } = await receiveScreen(phone.wallet, qr);
+      await runAccept(session, phone.wallet, txCode, 6);
+      assert.equal(box.state.phase, 'accept-failed', `${recognition}: ${JSON.stringify(box.state)}`);
+      assert.deepEqual([box.state.failure.code, box.state.failure.detailKey], ['CREDENTIAL_INVALID', 'wallet.didPath.ISSUER_NOT_TRUSTED'], recognition);
+      assert.equal(translate('vi', box.state.failure.detailKey), 'Nơi cấp hiện không được công nhận qua CertNet cho loại giấy tờ này.');
+      assert.deepEqual(await phone.wallet.credentials.list(), [], 'nothing saved');
+    }
   });
 
   it('an issuer DID CertNet cannot resolve at receipt: nothing stored, "Thử lại" without the PIN verifies it again, one credential issued', async () => {

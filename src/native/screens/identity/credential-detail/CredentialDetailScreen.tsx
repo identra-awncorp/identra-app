@@ -7,7 +7,7 @@ import {
   displayedValue,
   formatWalletDate,
   isTestNetworkIssuer,
-  issuerText,
+  issuerLines,
   MASKED_VALUE,
   statusSentenceKeys,
   trustPathKey,
@@ -17,7 +17,7 @@ import { useI18n } from '../../../i18n';
 import type { AppColors } from '../../../theme';
 import { spacing } from '../../../theme';
 import type { ActivityLog, CredentialStatus } from '../../../types';
-import { FailureNotice, Panel, TextAction, useRevealedWhileActive, walletStyles } from '../wallet/WalletParts';
+import { FailureNotice, IssuerLines, Panel, TextAction, useRevealedWhileActive, WaitingNote, walletStyles } from '../wallet/WalletParts';
 
 /**
  * One document from the vault: what it is, who issued it, whether it still holds, its fields.
@@ -27,6 +27,7 @@ export function CredentialDetailScreen({
   colors,
   state,
   view,
+  viaCertNet,
   hideSensitive,
   shares,
   onBack,
@@ -38,6 +39,8 @@ export function CredentialDetailScreen({
   colors: AppColors;
   state: DetailState;
   view: CredentialDetailView | null;
+  /** The document is on the DID path: opening it and checking it again ask CertNet (and may wait for it). */
+  viaCertNet: boolean;
   hideSensitive: boolean;
   /** The local record of presentations made from this document (field names only), newest first. */
   shares: ActivityLog[];
@@ -50,6 +53,7 @@ export function CredentialDetailScreen({
   const { locale, t } = useI18n();
   const [revealed, setRevealed] = useRevealedWhileActive();
   /** The status meaning, then why when the last check (the refresh's checks) said so; worded for the trust path. */
+  const issuer = view ? issuerLines(view, t) : [];
   const statusSentences = view && state.phase === 'loaded' ? statusSentenceKeys(view.status, view.trustPath, state.refreshChecks) : [];
   /** Definite answers are successful checks; unknown / invalid are only the latest attempt. */
   const checkedLabel = (status: CredentialStatus, date: string) =>
@@ -75,6 +79,7 @@ export function CredentialDetailScreen({
         <View style={walletStyles.center}>
           <ActivityIndicator color={colors.primaryDark} />
           <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t('wallet.detail.loading')}</Text>
+          <WaitingNote colors={colors} active={viaCertNet} centered message={t('wallet.detail.waitingCertNet')} />
         </View>
       ) : null}
 
@@ -93,9 +98,12 @@ export function CredentialDetailScreen({
               <CredentialIcon icon="graduation" boxSize={56} size={30} colors={colors} />
               <View style={styles.flex}>
                 <Text style={[walletStyles.title, styles.heroTitle, { color: colors.text }]}>{t(view.nameKey)}</Text>
-                <View style={styles.inline}>
-                  <Building2 color={colors.textSecondary} size={15} />
-                  <Text style={[walletStyles.meta, styles.issuerLine, { color: colors.textSecondary }]}>{issuerText(view, t)}</Text>
+                {/* A CertNet name wraps in full here (the page scrolls); the identifier follows it, complete. */}
+                <View style={[styles.inline, issuer.length > 1 && styles.inlineTop]}>
+                  <Building2 color={colors.textSecondary} size={15} style={issuer.length > 1 ? styles.issuerIcon : undefined} />
+                  <View style={styles.issuerLine}>
+                    <IssuerLines colors={colors} lines={issuer} />
+                  </View>
                 </View>
                 <View style={styles.inline}>
                   <ShieldCheck color={colors.textSecondary} size={15} />
@@ -135,6 +143,7 @@ export function CredentialDetailScreen({
                 {state.refreshing ? <ActivityIndicator color={colors.primaryDark} /> : <RefreshCw color={colors.primaryDark} size={18} />}
                 <Text style={[walletStyles.label, { color: colors.primaryDark }]}>{state.refreshing ? t('wallet.detail.checking') : t('wallet.detail.checkAgain')}</Text>
               </Pressable>
+              <WaitingNote colors={colors} active={state.refreshing && view.trustPath === 'did'} message={t('wallet.detail.waitingCertNet')} />
             </Panel>
             {view.status === 'revoked' || view.status === 'suspended' ? (
               view.portalUrl ? <TextAction colors={colors} label={t('wallet.detail.contactIssuer')} onPress={() => onOpenPortal(view.portalUrl!)} /> : null
@@ -148,7 +157,7 @@ export function CredentialDetailScreen({
               {view.trustPath === 'did' ? (
                 <>
                   <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t('wallet.trustPath.certNetMeaning')}</Text>
-                  <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t('wallet.trustPath.didNoName')}</Text>
+                  <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t(view.issuerDisplayName === null ? 'wallet.trustPath.didNoName' : 'wallet.trustPath.nameNotUnique')}</Text>
                   <View style={[styles.idBlock, { borderTopColor: colors.border }]}>
                     <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t('wallet.trustPath.fullIdLabel')}</Text>
                     {/* The whole identifier, selectable, so a person can compare it with the issuer's own. */}
@@ -233,9 +242,11 @@ const styles = StyleSheet.create({
   heroTop: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   heroTitle: { fontSize: 22, lineHeight: 28 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
+  inlineTop: { alignItems: 'flex-start' },
+  issuerIcon: { marginTop: 3 },
   shrink: { flexShrink: 1 },
   // A complete CertNet identifier has no place to break: it wraps by character and leaves the icon its size.
-  issuerLine: { flex: 1, minWidth: 0 },
+  issuerLine: { flex: 1, minWidth: 0, gap: 2 },
   idBlock: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md, marginTop: spacing.xs, gap: 2 },
   identifier: { fontVariant: ['tabular-nums'] },
   revealButton: { minHeight: 44, minWidth: 44, paddingHorizontal: spacing.sm, justifyContent: 'center' },

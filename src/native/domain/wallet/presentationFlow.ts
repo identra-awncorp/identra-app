@@ -349,11 +349,12 @@ export interface DocumentChoice extends IssuerView {
   nameKey: I18nKey;
 }
 
-export function documentChoices(request: ResolvedPresentation, issuerUris: Record<string, string>, locale: Locale): DocumentChoice[] {
+/** `statuses`: each document's state on the screen; a CertNet name is shown only for one whose state allows it (`NAME_STATES`). */
+export function documentChoices(request: ResolvedPresentation, issuerUris: Record<string, string>, locale: Locale, statuses: Record<string, CredentialStatus> = {}): DocumentChoice[] {
   return request.matches.map((m) => ({
     credentialId: m.credentialId,
     nameKey: documentNameKeys[documentTypeOf(m.vct)],
-    ...issuerViewOf({ issuerUri: issuerUris[m.credentialId] ?? '', issuerName: m.issuerName, trustPath: m.trustPath, issuerDid: m.issuerDid }, locale),
+    ...issuerViewOf({ issuerUri: issuerUris[m.credentialId] ?? '', issuerName: m.issuerName, trustPath: m.trustPath, issuerDid: m.issuerDid, issuerDisplayName: m.issuerDisplayName, status: statuses[m.credentialId] }, locale),
   }));
 }
 
