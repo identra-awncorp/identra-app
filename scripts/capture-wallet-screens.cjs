@@ -28,9 +28,11 @@ function serve() {
 const SESSION = JSON.stringify({ accessToken: 'harness', accessTokenExpiresAt: '2099-01-01T00:00:00Z', deviceId: 'harness', refreshToken: 'harness', refreshTokenExpiresAt: '2099-01-01T00:00:00Z', sessionId: 'harness', tokenType: 'Bearer', userId: 'harness' });
 const settings = (theme, language) => JSON.stringify({ version: 2, settings: { language, theme, hideSensitiveData: true, notificationsEnabled: true, flowSettings: { identity: { requireAuthForCredential: false } } } });
 
-async function shot(browser, { name, url, scenario = 'held', offer = 'openid-credential-offer://?credential_offer_uri=https%3A%2F%2Fapi-identra.awncorp.vn%2Fissuers%2Ftruong-mau%2Foffers%2Fdemo', presentation = 'openid4vp://?trusted', submit = 'ok', biometrics = 'on', theme = 'light', language = 'vi', width = 390, height = 844, act, settle = 2400 }) {
+async function shot(browser, { name, url, scenario = 'held', offer = 'openid-credential-offer://?credential_offer_uri=https%3A%2F%2Fapi-identra.awncorp.vn%2Fissuers%2Ftruong-mau%2Foffers%2Fdemo', presentation = 'openid4vp://?trusted', submit = 'ok', biometrics = 'on', certName = 'none', certnet = 'ok', theme = 'light', language = 'vi', width = 390, height = 844, act, settle = 2400 }) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme === 'dark' ? 'dark' : 'light' });
-  await context.addInitScript(({ SESSION, scenario, offer, presentation, submit, biometrics, settingsJson }) => {
+  await context.addInitScript(({ SESSION, scenario, offer, presentation, submit, biometrics, certName, certnet, settingsJson }) => {
+    localStorage.setItem('identra.harness.name', certName);
+    localStorage.setItem('identra.harness.certnet', certnet);
     localStorage.setItem('identra.harness.presentation', presentation);
     localStorage.setItem('identra.harness.submit', submit);
     localStorage.setItem('identra.harness.biometrics', biometrics);
@@ -38,7 +40,7 @@ async function shot(browser, { name, url, scenario = 'held', offer = 'openid-cre
     localStorage.setItem('identra.native.settings.v2', settingsJson);
     localStorage.setItem('identra.harness.scenario', scenario);
     localStorage.setItem('identra.harness.offer', offer);
-  }, { SESSION, scenario, offer, presentation, submit, biometrics, settingsJson: settings(theme, language) });
+  }, { SESSION, scenario, offer, presentation, submit, biometrics, certName, certnet, settingsJson: settings(theme, language) });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -163,6 +165,14 @@ const typePin = (pin, submit = true) => async (page) => {
     // The history entry it leaves: the activity list and the document's recent shares.
     { name: 'present-delivered-history', url: present, scenario: 'did', presentation: 'openid4vp://?did-doc', submit: 'DID_RESOLUTION_UNAVAILABLE', act: async (p) => { await share()(p); await p.getByText(/^(Dừng|Stop)$/).last().click(); await p.waitForTimeout(600); await toActivity(p); } },
     { name: 'present-delivered-history-detail', url: present, scenario: 'did', presentation: 'openid4vp://?did-doc', submit: 'DID_RESOLUTION_UNAVAILABLE', act: async (p) => { await share()(p); await p.getByText(/^(Dừng|Stop)$/).last().click(); await p.waitForTimeout(600); await toDetailD1(p); } },
+    // CertNet name on the share consent: with the identifier; none for a failed document, or when CertNet hangs (resolve waits 10 s).
+    { name: 'present-did-named', url: present, scenario: 'did', presentation: 'openid4vp://?did-doc', certName: 'short' },
+    { name: 'present-did-named-long', url: present, scenario: 'did', presentation: 'openid4vp://?did-doc', certName: 'long' },
+    { name: 'present-did-named-unbroken', url: present, scenario: 'did', presentation: 'openid4vp://?long-did', certName: 'unbroken' },
+    { name: 'present-mixed-named', url: present, scenario: 'did', presentation: 'openid4vp://?mixed-docs', certName: 'long' },
+    { name: 'present-did-named-failed', url: present, scenario: 'did', presentation: 'openid4vp://?did-failed', certName: 'short' },
+    { name: 'present-did-hang-checking', url: present, scenario: 'did', presentation: 'openid4vp://?did-doc', certName: 'short', certnet: 'hang', settle: 5600 },
+    { name: 'present-did-hang-answered', url: present, scenario: 'did', presentation: 'openid4vp://?did-doc', certName: 'short', certnet: 'hang', settle: 12600 },
     // The complete identifier on the share consent: 16 characters (the gateway's usual) and 64.
     { name: 'present-long-did', url: present, scenario: 'did', presentation: 'openid4vp://?long-did' },
   ];
@@ -216,6 +226,21 @@ const typePin = (pin, submit = true) => async (page) => {
     { name: 'receive-testdid-consent', url: '/receive-credential', offer: 'openid-credential-offer://?credential_offer_uri=https%3A%2F%2Fapi-identra.awncorp.vn%2Fissuers%2Ftruong-did%2Foffers%2Ftestdid' },
     { name: 'receive-longdid-success', url: '/receive-credential', offer: longDidOffer, act: typePin('123456') },
     { name: 'detail-did-long', url: '/credentials/d5', scenario: 'did' },
+    // CertNet name of the issuer (ADR-0020 decision 13): always with the identifier; none when CertNet gave none, when it hangs, or when the document failed.
+    { name: 'detail-did-named', url: '/credentials/d1', scenario: 'did', certName: 'short' },
+    { name: 'detail-did-named-long', url: '/credentials/d1', scenario: 'did', certName: 'long' },
+    { name: 'detail-did-named-unbroken', url: '/credentials/d5', scenario: 'did', certName: 'unbroken' },
+    { name: 'detail-did-named-rechecked', url: '/credentials/d1', scenario: 'did', certName: 'short', act: checkAgain },
+    { name: 'detail-did-named-failed', url: '/credentials/d6', scenario: 'did', certName: 'short' },
+    { name: 'detail-did-named-failed-rechecked', url: '/credentials/d6', scenario: 'did', certName: 'short', act: checkAgain },
+    { name: 'detail-did-named-not-recognised', url: '/credentials/d3', scenario: 'did', certName: 'short', act: checkAgain },
+    { name: 'detail-did-hang-loading', url: '/credentials/d1', scenario: 'did', certName: 'short', certnet: 'hang', settle: 5600 },
+    { name: 'detail-did-hang-answered', url: '/credentials/d1', scenario: 'did', certName: 'short', certnet: 'hang', settle: 11500 },
+    { name: 'detail-did-hang-refreshing', url: '/credentials/d1', scenario: 'did', certName: 'short', act: async (p) => { await p.evaluate(() => localStorage.setItem('identra.harness.certnet', 'hang')); await p.getByText(/^(Kiểm tra lại|Check again)$/).first().click(); await p.waitForTimeout(5200); } },
+    { name: 'receive-did-success-named', url: '/receive-credential', offer: didOffer, certName: 'short', act: typePin('123456') },
+    { name: 'receive-did-success-named-long', url: '/receive-credential', offer: didOffer, certName: 'long', act: typePin('123456') },
+    { name: 'receive-longdid-success-unbroken', url: '/receive-credential', offer: longDidOffer, certName: 'unbroken', act: typePin('123456') },
+    { name: 'receive-did-not-recognised', url: '/receive-credential', offer: didOffer, act: typePin('111111') },
     { name: 'receive-did-unresolved-retried', url: '/receive-credential', offer: didOffer, act: async (p) => { await typePin('666666')(p); await p.getByRole('button', { name: /^(Thử lại|Try again)$/ }).last().click(); await p.waitForTimeout(1500); } },
   ];
   const only = process.env.CAPTURE_ONLY;
@@ -223,7 +248,7 @@ const typePin = (pin, submit = true) => async (page) => {
   for (const width of [390, 360]) {
     for (const s of all) await shot(browser, { ...s, width, height: width === 360 ? 740 : 844 });
   }
-  const themed = ['receive-consent', 'receive-wrong-pin', 'list-held', 'detail-valid', 'restore-confirm', 'present-trusted', 'present-trusted-less', 'present-chooser', 'present-untrusted', 'present-untrusted-confirm', 'present-refused-cert_chain_untrusted', 'present-refused-trust_list_unavailable', 'present-nomatch', 'present-revoked', 'present-invalid', 'present-three-options', 'present-expired', 'present-sent', 'present-submit-key_invalidated', 'present-submit-did_resolution_unavailable', 'list-did', 'detail-did-valid', 'detail-did-invalid-rechecked', 'receive-did-consent', 'receive-did-unsupported', 'detail-did-unsupported-rechecked', 'receive-did-success', 'receive-did-unresolved', 'present-mixed', 'present-delivered-mixed', 'present-delivered-then-closed', 'present-delivered-history', 'present-delivered-reopened', 'present-delivered-used-up', 'present-delivered-history-three', 'receive-testdid-consent', 'present-long-did', 'receive-longdid-consent', 'detail-did-long', 'wallet-home-did', 'detail-did-unknown'];
+  const themed = ['receive-consent', 'receive-wrong-pin', 'list-held', 'detail-valid', 'restore-confirm', 'present-trusted', 'present-trusted-less', 'present-chooser', 'present-untrusted', 'present-untrusted-confirm', 'present-refused-cert_chain_untrusted', 'present-refused-trust_list_unavailable', 'present-nomatch', 'present-revoked', 'present-invalid', 'present-three-options', 'present-expired', 'present-sent', 'present-submit-key_invalidated', 'present-submit-did_resolution_unavailable', 'list-did', 'detail-did-valid', 'detail-did-invalid-rechecked', 'receive-did-consent', 'receive-did-unsupported', 'detail-did-unsupported-rechecked', 'receive-did-success', 'receive-did-unresolved', 'present-mixed', 'present-delivered-mixed', 'present-delivered-then-closed', 'present-delivered-history', 'present-delivered-reopened', 'present-delivered-used-up', 'present-delivered-history-three', 'receive-testdid-consent', 'present-long-did', 'receive-longdid-consent', 'detail-did-long', 'wallet-home-did', 'detail-did-unknown', 'detail-did-named', 'detail-did-named-failed', 'receive-did-success-named', 'receive-did-not-recognised', 'present-did-named', 'present-did-named-failed'];
   for (const s of all.filter((x) => themed.includes(x.name))) {
     await shot(browser, { ...s, theme: 'dark' });
     await shot(browser, { ...s, language: 'en' });

@@ -20,15 +20,21 @@ biometric prompt differ on a phone. Use `wallet-device-verification.md` for the 
 ## Harness scenarios
 
 `src/native/dev/walletHarness.ts`: `held`, `empty`, `restored`, `catalogue`, `broken`, `did` (an X.509
-document beside five of the DID trust path: valid with the gateway's usual 16-character identifier, not
+document beside six of the DID trust path: valid with the gateway's usual 16-character identifier, not
 checked yet, issuer no longer recognised, not checked because the build has no CertNet configuration,
-valid with a 64-character identifier that has no place to break a line;
+valid with a 64-character identifier that has no place to break a line, not valid (d6);
 "Kiểm tra lại" answers with that state's checks); an offer QR containing `did` comes from a DID
 issuer (`longdid`: the 64-character identifier; `testdid`: a test-network identifier) (containing `unsupported`: refused, this build has no CertNet), where PIN `666666` gives an issuer CertNet could not resolve (resumes without the PIN); PIN
 `000000` wrong, `111111` credential fails its checks, `222222` expired, `333333` no answer to the PIN
 (code not redeemed: PIN step again), `444444` cancelled prompt and `555555` offline after the PIN
 (both resume without the PIN).
-Sharing: `identra.harness.presentation` QR containing `untrusted`, `two-docs`, `did-doc`, `long-did`, `mixed-docs` (scenario `did`), `revoked`,
+CertNet name (ADR-0020 decision 13): `identra.harness.name` = `none` (default) | `short` | `long` (120 characters of Vietnamese) |
+`unbroken` (120 characters, no space) is what CertNet answers for a DID document's issuer; `identra.harness.certnet` = `hang`
+makes every call that asks for the name wait 10 s and answer none (the SDK's ~10 s). `d6` is a DID document that failed its checks
+while its issuer is still recognised: the SDK answers a name for it and no screen may show it. The capture script takes `certName` and
+`certnet` per state (`detail-did-named*`, `detail-did-hang-*`, `receive-did-success-named*`, `receive-did-not-recognised`,
+`present-did-named*`, `present-did-hang-*`; the hang states wait 6 to 13 s).
+Sharing: `identra.harness.presentation` QR containing `untrusted`, `two-docs`, `did-doc`, `long-did`, `mixed-docs` / `did-failed` (scenario `did`), `revoked`,
 `invalid-doc`, `three-sets`, `nomatch`, `short`, or a refusal code; `identra.harness.submit` = `ok` or a wallet code, or a
 comma list answering the sends of one request in turn (`DID_RESOLUTION_UNAVAILABLE,ok`: received but not checked, then
 sent again; like the SDK the request is then pinned per QR, the third send after `DID_RESOLUTION_UNAVAILABLE` is `VERIFIER_ERROR`
