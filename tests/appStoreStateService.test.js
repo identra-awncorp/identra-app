@@ -6,7 +6,9 @@ const {
   createActivityLog,
   expirePendingActivityLogsInAppState,
   removeCredentialActivityFromAppState,
+  removeActivityLogFromAppState,
   removeDemoDataFromAppState,
+  resetDemoDataInAppState,
   updateProfileInAppState,
   upsertCredentialInAppState,
 } = require('../.tmp-test/src/native/domain/app-store/appStoreStateService');
@@ -222,3 +224,35 @@ describe('wallet documents and the app store', () => {
     assert.equal(INITIAL_PROFILE.did, '');
   });
 });
+
+describe('UX-003-b: tidying the data never unlocks a "may have been sent" share (M1)', () => {
+  const NOW = Date.parse('2026-06-28T12:05:00.000Z');
+  const entry = { id: 'share-1', timestamp: '2026-06-28T12:00:00.000Z', type: 'share', status: 'uncertain', title: 'Có thể đã gửi', description: 'Họ và tên, Ngành', partner: 'Nhà Tuyển Dụng Mẫu', credentialId: 'b', sharedClaims: ['ho_ten', 'nganh'], unread: false, requestRef: 'qr-1', sends: 1, lockedUntil: '2026-06-28T12:10:00.000Z' };
+  const lock = { id: 'share-1', requestRef: 'qr-1', credentialId: 'b', sharedClaims: ['ho_ten', 'nganh'], sends: 1, lockedUntil: '2026-06-28T12:10:00.000Z', maybeSent: true };
+  const stored = { id: 'share-9', requestRef: 'qr-9', credentialId: 'c', sharedClaims: ['ho_ten'], sends: 2, lockedUntil: '2026-06-28T12:09:00.000Z', maybeSent: true };
+  const initial = makeState();
+
+  it('«Khôi phục dữ liệu demo» keeps the stored locks and turns the lock of a wiped history entry into a stored lock', () => {
+    const before = makeState({ logs: [entry, { id: 'scan', type: 'scan', title: '', description: '', partner: '' }], shareLocks: [stored] });
+    const after = resetDemoDataInAppState(before, initial, NOW);
+    assert.deepEqual(after.logs, initial.logs, 'the history is reset');
+    assert.deepEqual(after.shareLocks, [stored, lock], 'both locks survive the reset');
+  });
+
+  it('a "sent, no result" entry without a deadline keeps its request locked for the pin\'s 600 s from its time', () => {
+    const pending = { ...entry, status: 'pending', lockedUntil: undefined };
+    const after = resetDemoDataInAppState(makeState({ logs: [pending] }), initial, NOW);
+    assert.deepEqual(after.shareLocks, [{ id: 'share-1', requestRef: 'qr-1', credentialId: 'b', sharedClaims: ['ho_ten', 'nganh'], sends: 1, lockedUntil: '2026-06-28T12:10:00.000Z' }]);
+  });
+
+  it('deleting the history entry, the document\'s records or the demo data keeps the lock; an expired lock or a finished share is not kept', () => {
+    const state = makeState({ logs: [entry] });
+    assert.deepEqual(removeActivityLogFromAppState(state, 'share-1', NOW).shareLocks, [lock]);
+    assert.deepEqual(removeCredentialActivityFromAppState(state, 'b', NOW).shareLocks, [lock]);
+    assert.deepEqual(removeDemoDataFromAppState(makeState({ logs: [{ ...entry, isDemo: true }] }), NOW).shareLocks, [lock]);
+    assert.equal(removeActivityLogFromAppState(state, 'share-1', Date.parse('2026-06-28T12:11:00.000Z')).shareLocks, undefined, 'past its deadline: nothing to keep');
+    assert.equal(removeActivityLogFromAppState(makeState({ logs: [{ ...entry, status: 'success' }] }), 'share-1', NOW).shareLocks, undefined, 'a share that arrived holds no lock');
+    assert.deepEqual(resetDemoDataInAppState(makeState({ logs: [entry], shareLocks: [{ ...lock, sends: 2 }] }), initial, NOW).shareLocks, [{ ...lock, sends: 2 }], 'the newer stored lock of the same request wins');
+  });
+});
+

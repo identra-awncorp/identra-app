@@ -18,6 +18,7 @@ import {
   removeActivityLogFromAppState,
   removeCredentialActivityFromAppState,
   removeDemoDataFromAppState,
+  resetDemoDataInAppState,
   updateActivityLogInAppState,
   updateProfileInAppState,
   updateSettingsInAppState,
@@ -167,7 +168,8 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
     setState((current) => removeDemoDataFromAppState(current));
   }, []);
 
-  const resetDemoData = useCallback(() => setState(initialAppStoreState), []);
+  // Keeps the "may have been sent" share locks (M1): resetting the demo data must not unlock a request (UX-003-b).
+  const resetDemoData = useCallback(() => setState((current) => resetDemoDataInAppState(current, initialAppStoreState)), []);
   const retryStorage = useCallback(() => {
     if (storageError === 'load') {
       setHydrationAttempt((attempt) => attempt + 1);

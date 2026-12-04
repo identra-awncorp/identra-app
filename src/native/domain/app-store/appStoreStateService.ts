@@ -61,6 +61,36 @@ function shareLockOf(log: ActivityLog): ShareLock | null {
     : null;
 }
 
+/** The SDK pin's life (presentation.ts PIN_MS): a "sent, no result" entry written without a deadline locks that long from its time. */
+const SHARE_LOCK_MS = 600_000;
+
+/** The lock an entry of the history holds for its request (what sentShareOf reads), as a stored lock; null when it holds none. */
+function entryLockOf(log: ActivityLog): ShareLock | null {
+  if (log.type === 'share' && log.status === 'pending' && !log.lockedUntil && Number.isFinite(Date.parse(log.timestamp))) {
+    return shareLockOf({ ...log, lockedUntil: new Date(Date.parse(log.timestamp) + SHARE_LOCK_MS).toISOString() });
+  }
+  return shareLockOf(log);
+}
+
+/**
+ * `after` (a reset, or history entries removed), still holding every live "may have been sent" lock
+ * that `before` held (M1, UX-003-b): its stored locks, and the lock of each history entry that
+ * `after` no longer has, moved into `shareLocks`. A lock ends only by its own deadline
+ * (dropExpiredShareLocksInAppState) or by a newer write for its request, never by tidying the data.
+ */
+export function keepingShareLocks(before: PersistedAppState, after: PersistedAppState, nowMs: number = Date.now()): PersistedAppState {
+  const stored = after.shareLocks ?? before.shareLocks ?? [];
+  const still = new Set(after.logs.map((log) => log.id));
+  // A request still locked by an entry or a stored lock keeps that one (the newer); only the lost ones move.
+  const held = new Set([...stored.map((l) => l.requestRef), ...after.logs.map(entryLockOf).flatMap((l) => (l ? [l.requestRef] : []))]);
+  const moved = before.logs
+    .filter((log) => !still.has(log.id))
+    .map(entryLockOf)
+    .filter((lock): lock is ShareLock => lock !== null && Date.parse(lock.lockedUntil) > nowMs && !held.has(lock.requestRef));
+  if (moved.length === 0) return after.shareLocks !== undefined || before.shareLocks === undefined ? after : { ...after, shareLocks: stored };
+  return { ...after, shareLocks: [...stored, ...moved] };
+}
+
 export function addActivityLogToAppState(
   state: PersistedAppState,
   log: ActivityLog,
@@ -102,18 +132,19 @@ export function updateActivityLogInAppState(
 }
 
 /** A wallet document was removed: its sharing records (verifier and field names) go with it. */
-export function removeCredentialActivityFromAppState(state: PersistedAppState, credentialId: string): PersistedAppState {
-  return { ...state, logs: state.logs.filter((log) => log.credentialId !== credentialId) };
+export function removeCredentialActivityFromAppState(state: PersistedAppState, credentialId: string, nowMs?: number): PersistedAppState {
+  return keepingShareLocks(state, { ...state, logs: state.logs.filter((log) => log.credentialId !== credentialId) }, nowMs);
 }
 
 export function removeActivityLogFromAppState(
   state: PersistedAppState,
   id: string,
+  nowMs?: number,
 ): PersistedAppState {
-  return {
+  return keepingShareLocks(state, {
     ...state,
     logs: state.logs.filter((log) => log.id !== id),
-  };
+  }, nowMs);
 }
 
 export function markAllActivityLogsReadInAppState(state: PersistedAppState): PersistedAppState {
@@ -200,10 +231,15 @@ export function updateSettingsInAppState(
   };
 }
 
-export function removeDemoDataFromAppState(state: PersistedAppState): PersistedAppState {
-  return {
+export function removeDemoDataFromAppState(state: PersistedAppState, nowMs?: number): PersistedAppState {
+  return keepingShareLocks(state, {
     ...state,
     credentials: state.credentials.filter((credential) => !credential.isDemo),
     logs: state.logs.filter((log) => !log.isDemo),
-  };
+  }, nowMs);
+}
+
+/** «Khôi phục dữ liệu demo»: the initial data, keeping every live share lock (UX-003-b). */
+export function resetDemoDataInAppState(state: PersistedAppState, initial: PersistedAppState, nowMs?: number): PersistedAppState {
+  return keepingShareLocks(state, initial, nowMs);
 }
