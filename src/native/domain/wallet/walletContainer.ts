@@ -170,7 +170,7 @@ export interface Wallet {
   readonly credentials: {
     list(): Promise<WalletCredentialSummary[]>;
     get(id: string): Promise<{ ok: true; credential: CredentialDetails } | WalletFailure>;
-    refreshStatus(id: string): ReturnType<ReturnType<typeof createSdkWallet>['credentials']['refreshStatus']>;
+    refreshStatus(id: string, options?: { fresh?: boolean }): ReturnType<ReturnType<typeof createSdkWallet>['credentials']['refreshStatus']>;
     remove(id: string): Promise<{ ok: true } | WalletFailure>;
   };
   getStartupState(): Promise<WalletStartupState>;
@@ -334,7 +334,7 @@ export function createWallet(deps: WalletDependencies): Wallet {
     credentials: {
       list: named.list,
       get: named.get,
-      refreshStatus: (id) => sdk.credentials.refreshStatus(id),
+      refreshStatus: (id, options) => sdk.credentials.refreshStatus(id, options),
       remove: (id) => sdk.credentials.remove(id),
     },
     random,

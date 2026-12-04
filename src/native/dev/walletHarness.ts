@@ -213,7 +213,7 @@ export function getHarnessWallet(): WalletApi {
         if (outcome === 'DID_RESOLUTION_UNAVAILABLE') return n < 3 ? { ok: false, code: outcome, delivered: true } : { ok: false, code: 'VERIFIER_ERROR' };
         return { ok: false, code: outcome as 'VERIFIER_ERROR' };
       },
-      decline: () => ({ ok: true }),
+      decline: async () => ({ ok: true, notified: false }),
     },
     credentials: {
       async list() {

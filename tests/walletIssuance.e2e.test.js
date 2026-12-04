@@ -190,7 +190,7 @@ describe('the app wallet receives and keeps a diploma from a real issuer (no dev
     const { box, session } = await receiveScreen(phone.wallet, qr);
     await runAccept(session, phone.wallet, txCode, 6);
     assert.deepEqual([box.state.phase, box.state.failure.code], ['consent', 'NETWORK_ERROR'], 'back to the PIN step, not "code spent"');
-    assert.equal(translate('vi', box.state.failure.sentenceKey), 'Chưa gửi được mã tới nơi cấp, hãy thử lại. Mã PIN bạn đã nhập vẫn được giữ.');
+    assert.equal(translate('vi', box.state.failure.sentenceKey), 'Mất kết nối khi đang gửi mã. Có thể nơi cấp đã nhận mã. Bấm Nhận giấy tờ để thử lại; nếu ví báo mã đã được dùng, hãy xin trường một mã mới.');
     await runAccept(session, phone.wallet, txCode, 6); // the PIN stayed in the component
     assert.equal(box.state.phase, 'received', JSON.stringify(box.state));
     assert.equal(world.issued.length, 1);
@@ -341,10 +341,10 @@ describe('the app wallet receives a diploma from a DID issuer through CertNet (A
       const phone = appWallet(world, { dpki: true });
       const { offerUri: qr, txCode } = await world.offer();
       const { box, session } = await receiveScreen(phone.wallet, qr);
-      await runAccept(session, phone.wallet, txCode, 6);
-      assert.equal(box.state.phase, 'accept-failed', `${recognition}: ${JSON.stringify(box.state)}`);
-      assert.deepEqual([box.state.failure.code, box.state.failure.detailKey], ['CREDENTIAL_INVALID', 'wallet.didPath.ISSUER_NOT_TRUSTED'], recognition);
-      assert.equal(translate('vi', box.state.failure.detailKey), 'Nơi cấp hiện không được công nhận qua CertNet cho loại giấy tờ này.');
+      // LG-02: the SDK asks CertNet when the code is opened, so the offer is refused before the PIN is used.
+      assert.equal(box.state.phase, 'resolve-failed', `${recognition}: ${JSON.stringify(box.state)}`);
+      assert.deepEqual([box.state.failure.code, box.state.failure.action, box.state.failure.sentenceKey], ['ISSUER_NOT_TRUSTED', 'scan-again', 'wallet.receive.resolve.ISSUER_NOT_TRUSTED'], recognition);
+      assert.equal(world.issued.length, 0, 'nothing issued');
       assert.deepEqual(await phone.wallet.credentials.list(), [], 'nothing saved');
     }
   });

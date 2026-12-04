@@ -182,6 +182,17 @@ describe('wallet code → sentence tables', () => {
     }
   });
 
+  it('LG-30 / LG-17: a request the verifier no longer serves says "answered or expired, nothing new was sent"; another response answering it says what was sent was not used', () => {
+    const vi = (view) => translate('vi', view.sentenceKey);
+    assert.equal(vi(presentationFailureView('REQUEST_EXPIRED', 'resolve')), 'Yêu cầu này đã được trả lời hoặc đã hết hạn. Chưa có gì mới được gửi.');
+    assert.equal(vi(presentationFailureView('REQUEST_ANSWERED', 'submit')), 'Yêu cầu này đã được trả lời trước đó (có thể từ một điện thoại khác). Thông tin bạn gửi lần này không được dùng.');
+    assert.equal(translate('vi', presentationFailureView('REQUEST_ANSWERED', 'submit').titleKey), 'Yêu cầu đã được trả lời');
+    assert.equal(MAYBE_SENT_CODES.has('REQUEST_ANSWERED'), false, 'it is an answer: not "maybe sent"');
+    // Even after an earlier send that may have arrived, never "the requester has what you sent".
+    assert.equal(presentationFailureView('REQUEST_ANSWERED', 'submit', { delivered: true }).sentenceKey, 'wallet.presentErrors.REQUEST_ANSWERED');
+    for (const locale of ['vi', 'en']) for (const k of ['wallet.presentErrors.REQUEST_ANSWERED', 'wallet.presentTitles.requestAnswered', 'wallet.errors.REQUEST_ANSWERED']) assert.notEqual(translate(locale, k), k, `${locale} ${k}`);
+  });
+
   it('asks for the PIN when the SDK says one is needed and none was given', () => {
     const view = failureView('TX_CODE_REQUIRED');
     assert.equal(view.action, 'retry-pin');

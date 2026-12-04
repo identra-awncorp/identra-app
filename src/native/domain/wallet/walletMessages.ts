@@ -55,6 +55,7 @@ export const failureSentenceKeys: Record<FailureCode, I18nKey> = {
   TX_CODE_WRONG: 'wallet.errors.TX_CODE_WRONG',
   TX_CODE_REQUIRED: 'wallet.errors.TX_CODE_REQUIRED',
   OFFER_EXPIRED: 'wallet.errors.OFFER_EXPIRED',
+  OFFER_LOCKED: 'wallet.errors.OFFER_LOCKED',
   NETWORK_ERROR: 'wallet.errors.NETWORK_ERROR',
   ISSUER_ERROR: 'wallet.errors.ISSUER_ERROR',
   CREDENTIAL_INVALID: 'wallet.errors.CREDENTIAL_INVALID',
@@ -65,6 +66,8 @@ export const failureSentenceKeys: Record<FailureCode, I18nKey> = {
   QUERY_NOT_SATISFIED: 'wallet.errors.QUERY_NOT_SATISFIED',
   REQUEST_INVALID: 'wallet.errors.REQUEST_INVALID',
   REQUEST_EXPIRED: 'wallet.errors.REQUEST_EXPIRED',
+  REQUEST_ANSWERED: 'wallet.errors.REQUEST_ANSWERED',
+  ACCESS_DENIED: 'wallet.errors.ACCESS_DENIED',
   VERIFIER_ERROR: 'wallet.errors.VERIFIER_ERROR',
   KEY_INVALIDATED: 'wallet.errors.KEY_INVALIDATED',
   TOO_MANY_ATTEMPTS: 'wallet.errors.TOO_MANY_ATTEMPTS',
@@ -103,6 +106,7 @@ const actions: Partial<Record<FailureCode, FailureAction>> = {
   TX_CODE_WRONG: 'retry-pin',
   TX_CODE_REQUIRED: 'retry-pin',
   OFFER_EXPIRED: 'contact-issuer',
+  OFFER_LOCKED: 'contact-issuer',
   NETWORK_ERROR: 'retry',
   DID_RESOLUTION_UNAVAILABLE: 'retry',
   ISSUER_ERROR: 'contact-issuer',
@@ -175,6 +179,26 @@ export function failureView(code: unknown, checks?: readonly Check[]): FailureVi
   return { code: known, action, titleKey: titleOverrides[known] ?? failureTitleKeys[action], sentenceKey, detailKey };
 }
 
+/**
+ * Opening a receive code (offers.resolve): nothing was spent and no PIN was used. A spent or locked code
+ * is not "the document was not saved" (nothing was ever going to be); a DID issuer CertNet does not
+ * recognise, or cannot be asked now, is refused here, before the PIN (LG-31, LG-13, LG-02).
+ */
+const OFFER_RESOLVE: Partial<Record<FailureCode, { action?: FailureAction; titleKey?: I18nKey; sentenceKey?: I18nKey }>> = {
+  OFFER_EXPIRED: { titleKey: 'wallet.failureTitles.codeUnusable' },
+  OFFER_LOCKED: { titleKey: 'wallet.failureTitles.codeUnusable' },
+  ISSUER_NOT_TRUSTED: { action: 'scan-again', sentenceKey: 'wallet.receive.resolve.ISSUER_NOT_TRUSTED' },
+  TRUST_LIST_UNAVAILABLE: { action: 'retry', sentenceKey: 'wallet.receive.resolve.TRUST_LIST_UNAVAILABLE' },
+};
+
+export function offerResolveFailureView(code: unknown, checks?: readonly Check[]): FailureView {
+  const base = failureView(code, checks);
+  const o = OFFER_RESOLVE[base.code];
+  if (!o) return base;
+  const action = o.action ?? base.action;
+  return { ...base, action, titleKey: o.titleKey ?? (o.action ? failureTitleKeys[action] : base.titleKey), sentenceKey: o.sentenceKey ?? base.sentenceKey };
+}
+
 // ---------------------------------------------------------------- sharing (OpenID4VP)
 
 /** Where a sharing failure happened: opening the requester's code, or signing and sending. */
@@ -206,6 +230,7 @@ export const presentationSentenceKeys: Record<FailureCode, I18nKey> = {
   OFFER_INVALID: REQUEST_BAD,
   URL_NOT_ALLOWED: 'wallet.presentErrors.URL_NOT_ALLOWED',
   REQUEST_EXPIRED: 'wallet.presentErrors.REQUEST_EXPIRED',
+  REQUEST_ANSWERED: 'wallet.presentErrors.REQUEST_ANSWERED',
   TRUST_LIST_UNAVAILABLE: 'wallet.presentErrors.TRUST_LIST_UNAVAILABLE',
   NETWORK_ERROR: 'wallet.presentErrors.NETWORK_ERROR',
   VERIFIER_ERROR: 'wallet.presentErrors.VERIFIER_ERROR',
@@ -239,6 +264,8 @@ export const presentationSentenceKeys: Record<FailureCode, I18nKey> = {
   TX_CODE_WRONG: OTHER,
   TX_CODE_REQUIRED: OTHER,
   OFFER_EXPIRED: OTHER,
+  OFFER_LOCKED: OTHER,
+  ACCESS_DENIED: OTHER,
   ISSUER_ERROR: OTHER,
   CREDENTIAL_INVALID: OTHER,
   CNF_MISMATCH: OTHER,
@@ -285,6 +312,7 @@ const presentationTitleKeys: Record<PresentationStage, { byCode: Partial<Record<
       NETWORK_ERROR: 'wallet.presentTitles.maybeSent',
       VERIFIER_ERROR: 'wallet.presentTitles.maybeSent',
       REQUEST_EXPIRED: 'wallet.presentTitles.requestExpired',
+      REQUEST_ANSWERED: 'wallet.presentTitles.requestAnswered',
       REQUEST_INVALID: 'wallet.presentTitles.requestClosed',
       STORAGE_ERROR: 'wallet.presentTitles.notSigned',
       DID_RESOLUTION_UNAVAILABLE: 'wallet.presentTitles.notCheckedYet',
@@ -303,7 +331,8 @@ const presentationTitleKeys: Record<PresentationStage, { byCode: Partial<Record<
  */
 export function presentationFailureView(code: unknown, stage: PresentationStage, o: { delivered?: boolean } = {}): FailureView {
   const base = failureView(code);
-  if (o.delivered && base.action !== 'request-again') {
+  // Another response answered the request: what this wallet sent was not used, whatever an earlier send did.
+  if (o.delivered && base.action !== 'request-again' && base.code !== 'REQUEST_ANSWERED') {
     return { code: base.code, action: 'scan-again', titleKey: 'wallet.presentTitles.requestClosed', sentenceKey: 'wallet.presentErrors.afterDelivered', detailKey: null };
   }
   const titles = presentationTitleKeys[stage];

@@ -4,7 +4,7 @@ import type { AcceptResult, CredentialDetails, ResolvedOffer, WalletFailure } fr
 import type { Check } from '@identra/sdk-core';
 
 import type { I18nKey } from '../../i18n';
-import { failureCodeOfError, failureView, type FailureCode, type FailureView } from './walletMessages';
+import { failureCodeOfError, failureView, offerResolveFailureView, type FailureCode, type FailureView } from './walletMessages';
 import type { WalletApi, WalletStartupState } from './walletContainer';
 
 /** A wallet failure, or one the app produced from a thrown error (SecretStorageError codes). */
@@ -128,7 +128,7 @@ export function receiveReducer(state: ReceiveState, event: ReceiveEvent): Receiv
       if (state.phase !== 'resolving') return state;
       return event.result.ok
         ? { phase: 'consent', offer: event.result.offer, failure: null, attempt: 0 }
-        : { phase: 'resolve-failed', failure: failureView(event.result.code, event.result.checks) };
+        : { phase: 'resolve-failed', failure: offerResolveFailureView(event.result.code, event.result.checks) };
     case 'retry-resolve':
       return state.phase === 'resolve-failed' ? { phase: 'resolving' } : state;
     case 'submit':

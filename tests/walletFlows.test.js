@@ -76,6 +76,29 @@ describe('receive flow', () => {
     assert.equal(receiveReducer(failed, { type: 'retry-resolve' }).phase, 'resolving');
   });
 
+  it('LG-31 / LG-13 / LG-02: opening a code that is spent, locked or from an issuer CertNet refuses says nothing was spent and what to do', () => {
+    const vi = (f) => [f.action, translate('vi', f.titleKey), translate('vi', f.sentenceKey)];
+    const resolveFail = (code) => receiveReducer(ready, { type: 'resolved', result: fail(code) });
+    // A used code is not "the document was not saved".
+    assert.deepEqual(vi(resolveFail('OFFER_EXPIRED').failure).slice(0, 2), ['contact-issuer', 'Mã này không dùng được nữa']);
+    assert.equal(translate('en', resolveFail('OFFER_EXPIRED').failure.titleKey), 'This code can no longer be used');
+    // Locked after five wrong PINs: its own sentence.
+    assert.deepEqual(vi(resolveFail('OFFER_LOCKED').failure), ['contact-issuer', 'Mã này không dùng được nữa', 'Mã này bị khóa vì đã nhập sai PIN quá 5 lần. Nếu không phải bạn nhập, có thể ai đó đang dùng ảnh mã của bạn. Hãy xin trường một mã mới.']);
+    // A DID issuer CertNet does not recognise: refused before the PIN, never a retry of the same code.
+    const notTrusted = resolveFail('ISSUER_NOT_TRUSTED');
+    assert.deepEqual([notTrusted.phase, notTrusted.failure.code, notTrusted.failure.action], ['resolve-failed', 'ISSUER_NOT_TRUSTED', 'scan-again']);
+    assert.match(translate('vi', notTrusted.failure.sentenceKey), /CertNet.*chưa được dùng.*chưa phải nhập mã PIN/);
+    // CertNet cannot be asked now: nothing spent, retry the same code.
+    const down = resolveFail('TRUST_LIST_UNAVAILABLE');
+    assert.deepEqual([down.failure.action, translate('vi', down.failure.titleKey)], ['retry', 'Chưa xong, hãy thử lại']);
+    assert.match(translate('vi', down.failure.sentenceKey), /CertNet chưa trả lời.*chưa được dùng/);
+    assert.equal(receiveReducer(down, { type: 'retry-resolve' }).phase, 'resolving');
+    // After the PIN, a locked code keeps the plain title of a document that was not saved.
+    const locked = receiveReducer(accepting, { type: 'accepted', result: failed('OFFER_LOCKED', false, false) });
+    assert.deepEqual([locked.phase, locked.failure.sentenceKey], ['accept-failed', 'wallet.errors.OFFER_LOCKED']);
+    for (const locale of ['vi', 'en']) for (const k of ['wallet.receive.resolve.ISSUER_NOT_TRUSTED', 'wallet.receive.resolve.TRUST_LIST_UNAVAILABLE', 'wallet.errors.OFFER_LOCKED']) assert.notEqual(translate(locale, k), k, `${locale} ${k}`);
+  });
+
   it('keeps the offer after a wrong PIN and asks to clear the PIN (only then)', () => {
     const wrong = receiveReducer(accepting, { type: 'accepted', result: { ...fail('TX_CODE_WRONG'), retryable: true } });
     assert.equal(wrong.phase, 'consent');
@@ -107,7 +130,7 @@ describe('receive flow', () => {
   it('routes a retryable failure with the code NOT redeemed back to the PIN step, truthfully, PIN kept', () => {
     const notSent = receiveReducer(accepting, { type: 'accepted', result: failed('NETWORK_ERROR', true, false) });
     assert.deepEqual([notSent.phase, notSent.failure.code], ['consent', 'NETWORK_ERROR']);
-    assert.equal(translate('vi', notSent.failure.sentenceKey), 'Chưa gửi được mã tới nơi cấp, hãy thử lại. Mã PIN bạn đã nhập vẫn được giữ.');
+    assert.equal(translate('vi', notSent.failure.sentenceKey), 'Mất kết nối khi đang gửi mã. Có thể nơi cấp đã nhận mã. Bấm Nhận giấy tờ để thử lại; nếu ví báo mã đã được dùng, hãy xin trường một mã mới.');
     assert.equal(shouldClearPin(accepting, notSent), false, 'the PIN stays');
     assert.deepEqual(acceptInput(notSent, '123456', 6), { txCode: '123456' }, 'the PIN is sent again');
     // An SDK without the field: undefined reads as not redeemed.
