@@ -1884,6 +1884,7 @@ export const en = {
       chooseDocument: 'Choose which document to share',
       summary: 'Will send: {{fields}}',
       summaryDelivered: 'Sent: {{fields}}',
+      summaryMaybeSent: 'May have been sent: {{fields}}',
       fieldsTitle: 'What leaves your phone',
       required: 'Required',
       requiredHint: 'Required information cannot be left out. If you do not want to send it, decline.',
@@ -1973,6 +1974,7 @@ export const en = {
         STORAGE_ERROR: 'The phone could not sign the document. Try again.',
         DID_RESOLUTION_UNAVAILABLE: 'The requester received what you sent. They say they could not check it yet because they could not reach CertNet, the register of who issues documents. In a few minutes, tap Send again to send exactly the same information again.',
       },
+      sentBefore: 'Last time, what you chose may have reached this requester. So that they get nothing else, the wallet only lets you send the same document and the same information again. Tap Send again, or Stop if you do not want to send it.',
       afterDelivered: 'The wallet cannot send anything more. The requester received what you sent but has not given a result. If they still need it, ask them to make a new code and scan it.',
     },
     actions: {

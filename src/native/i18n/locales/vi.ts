@@ -1876,6 +1876,7 @@ export const vi = {
       chooseDocument: 'Chọn giấy tờ để chia sẻ',
       summary: 'Sẽ gửi: {{fields}}',
       summaryDelivered: 'Đã gửi: {{fields}}',
+      summaryMaybeSent: 'Có thể đã gửi: {{fields}}',
       fieldsTitle: 'Thông tin sẽ rời điện thoại',
       required: 'Bắt buộc',
       requiredHint: 'Thông tin bắt buộc không bỏ được. Nếu không muốn gửi, hãy từ chối.',
@@ -1965,6 +1966,7 @@ export const vi = {
         STORAGE_ERROR: 'Điện thoại chưa ký được giấy tờ. Hãy thử lại.',
         DID_RESOLUTION_UNAVAILABLE: 'Bên yêu cầu đã nhận thông tin bạn gửi. Họ cho biết chưa kiểm tra được vì chưa liên hệ được CertNet, sổ ghi nhận các đơn vị cấp giấy tờ. Sau ít phút, bấm Gửi lại để gửi lại đúng những thông tin này.',
       },
+      sentBefore: 'Lần trước, thông tin bạn chọn có thể đã tới bên yêu cầu này. Để họ không nhận thêm thông tin nào khác, ví chỉ cho gửi lại đúng giấy tờ và những thông tin đã chọn lúc đó. Bấm Gửi lại, hoặc Dừng nếu không muốn gửi nữa.',
       afterDelivered: 'Ví không gửi thêm được nữa. Bên yêu cầu đã nhận thông tin bạn gửi nhưng chưa đưa ra kết quả kiểm tra. Nếu họ vẫn cần, hãy nhờ họ tạo mã mới rồi quét lại.',
     },
     actions: {

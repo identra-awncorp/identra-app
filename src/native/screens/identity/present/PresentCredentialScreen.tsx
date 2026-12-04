@@ -433,7 +433,7 @@ function ConsentBody({
       ) : (
         // What leaves the phone, in one line that is never masked.
         <View style={[styles.summary, { backgroundColor: colors.surfaceMuted }]}>
-          <Text style={[walletStyles.label, { color: colors.text }]}>{t(state.delivered ? 'wallet.present.summaryDelivered' : 'wallet.present.summary', { fields: labels(shared) })}</Text>
+          <Text style={[walletStyles.label, { color: colors.text }]}>{t(state.delivered ? (state.maybeSent ? 'wallet.present.summaryMaybeSent' : 'wallet.present.summaryDelivered') : 'wallet.present.summary', { fields: labels(shared) })}</Text>
         </View>
       )}
 

@@ -46,6 +46,12 @@ export interface ConsentState {
    * the same again and stopping.
    */
   delivered: boolean;
+  /**
+   * With `delivered`: the earlier send got no clear answer (an error from the requester, a dropped
+   * connection, no answer in time), so it may have reached them. Locked the same way; the screen says
+   * "may have been sent" instead of "could not check".
+   */
+  maybeSent: boolean;
   /** How many times this request was sent so far (the SDK's count, or the history's after a restart). */
   sends: number;
   /** The history entry of this request's earlier sends, found again after a remount or a restart; null: none yet. */
@@ -62,24 +68,29 @@ export interface ShareRecord {
 /** The SDK's pin lasts 600 s from the first delivery (architecture.md §9); the history entry keeps the same deadline. */
 export const PIN_MS = 600_000;
 
-/** What this wallet already sent for a QR and has no result for: its history entry (pending), if any. */
+/** What this wallet already sent for a QR and has no result for: its history entry (pending, or maybe sent), if any. */
 export interface SentShare extends ShareRecord {
   credentialId: string;
   claims: readonly string[];
   sends: number;
+  /** It may have arrived (uncertain), rather than "received, could not check" (pending). */
+  maybeSent: boolean;
 }
 
 /**
  * The history entry this wallet wrote for this QR (`requestRef`) when the requester received the
- * document and gave no result (status pending), or with the history off its `ShareLock`: how the lock
- * and the entry are found again after a remount, and after an app restart, when the SDK's in-memory
- * pin is gone. A lock is there only when the latest send of that request was made with the history
- * off (writing the entry removes it), so it is the newer of the two.
+ * document and gave no result (status pending), or when a send may have reached them (uncertain or
+ * failed, with the deadline it was written with: something left the phone), or with the history off
+ * its `ShareLock`: how the lock and the entry are found again after a remount, and after an app
+ * restart, when the SDK's in-memory pin is gone. A lock is there only when the latest send of that
+ * request was made with the history off (writing the entry removes it), so it is the newer of the two.
  */
 export function sentShareOf(logs: readonly ActivityLog[], requestRef: string, locks: readonly ShareLock[]): SentShare | null {
-  const log = locks.find((l) => l.requestRef === requestRef)
-    ?? logs.find((l) => l.type === 'share' && l.status === 'pending' && l.requestRef === requestRef && l.credentialId && l.sharedClaims);
-  return log ? { id: log.id, lockedUntil: log.lockedUntil ?? null, credentialId: log.credentialId!, claims: log.sharedClaims!, sends: log.sends ?? 1 } : null;
+  const lock = locks.find((l) => l.requestRef === requestRef);
+  if (lock) return { id: lock.id, lockedUntil: lock.lockedUntil, credentialId: lock.credentialId, claims: lock.sharedClaims, sends: lock.sends, maybeSent: lock.maybeSent === true };
+  const log = logs.find((l) => l.type === 'share' && l.requestRef === requestRef && l.credentialId && l.sharedClaims
+    && (l.status === 'pending' || ((l.status === 'uncertain' || l.status === 'failed') && l.lockedUntil)));
+  return log ? { id: log.id, lockedUntil: log.lockedUntil ?? null, credentialId: log.credentialId!, claims: log.sharedClaims!, sends: log.sends ?? 1, maybeSent: log.status !== 'pending' } : null;
 }
 
 export type PresentState =
@@ -144,13 +155,16 @@ const closedAfterDelivery = (credentialId: string): PresentState => ({ phase: 'f
 
 const sameNames = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((n) => b.includes(n));
 
+/** The locked screen after a send that may have arrived: "may have been sent, only the same again". */
+const sentBeforeView = (): FailureView => ({ ...presentationFailureView('VERIFIER_ERROR', 'submit'), sentenceKey: 'wallet.presentErrors.sentBefore' });
+
 /**
  * The selection a resolved request is locked to because this wallet already delivered it: the SDK's
  * pin, or, when the SDK has none (its memory is gone after an app restart), this QR's history entry
  * within its 600 s. 'closed': locked, but it can no longer be sent (that document or those fields are
  * no longer offered, or the sends are used up). null: never delivered, an ordinary consent.
  */
-function lockOf(request: ResolvedPresentation, sent: SentShare | null, nowMs: number): { credentialId: string; claimSetIndex: number; sends: number; record: ShareRecord | null } | 'closed' | null {
+function lockOf(request: ResolvedPresentation, sent: SentShare | null, nowMs: number): { credentialId: string; claimSetIndex: number; sends: number; record: ShareRecord | null; maybeSent: boolean } | 'closed' | null {
   const pin = request.pinned;
   const restored = !pin && sent !== null && sent.lockedUntil !== null && nowMs < Date.parse(sent.lockedUntil);
   if (!pin && !restored) return null;
@@ -161,7 +175,8 @@ function lockOf(request: ResolvedPresentation, sent: SentShare | null, nowMs: nu
   const claimSets = request.matches.find((m) => m.credentialId === credentialId)?.claimSets ?? [];
   const set = pin ? claimSets.find((c) => c.index === pin.claimSetIndex) : claimSets.find((c) => sameNames(c.claims, sent!.claims));
   if (!set || sends >= MAX_PRESENTATION_SENDS) return 'closed';
-  return { credentialId, claimSetIndex: set.index, sends, record: entry ? { id: entry.id, lockedUntil: entry.lockedUntil } : null };
+  // The SDK's pin alone does not say which answer it followed: "may have been sent" is true either way.
+  return { credentialId, claimSetIndex: set.index, sends, record: entry ? { id: entry.id, lockedUntil: entry.lockedUntil } : null, maybeSent: entry ? entry.maybeSent : true };
 }
 
 export function presentReducer(state: PresentState, event: PresentEvent): PresentState {
@@ -191,8 +206,8 @@ export function presentReducer(state: PresentState, event: PresentEvent): Presen
         // An untrusted requester was confirmed twice before that first send, as on the screen that sent it.
         untrusted: request.verifier.trusted ? null : lock ? 'confirmed' : 'warning',
         statuses: {}, refreshing: false, expired: event.nowMs >= Date.parse(request.expiresAt),
-        failure: lock ? presentationFailureView('DID_RESOLUTION_UNAVAILABLE', 'submit') : null,
-        delivered: lock !== null, sends: lock?.sends ?? 0, record: lock?.record ?? null,
+        failure: lock ? (lock.maybeSent ? sentBeforeView() : presentationFailureView('DID_RESOLUTION_UNAVAILABLE', 'submit')) : null,
+        delivered: lock !== null, maybeSent: lock?.maybeSent ?? false, sends: lock?.sends ?? 0, record: lock?.record ?? null,
       };
     }
     case 'statuses': {
@@ -244,11 +259,13 @@ export function presentReducer(state: PresentState, event: PresentEvent): Presen
       if (wasDelivered(event.result)) {
         // The SDK answers the last allowed send with VERIFIER_ERROR; after a restart its count starts again, the history's does not.
         const sends = state.sends + 1;
-        return sends >= MAX_PRESENTATION_SENDS ? closedAfterDelivery(state.credentialId) : { ...state, phase: 'consent', failure, delivered: true, sends };
+        return sends >= MAX_PRESENTATION_SENDS ? closedAfterDelivery(state.credentialId) : { ...state, phase: 'consent', failure, delivered: true, maybeSent: false, sends };
       }
       if (BACK_TO_CONSENT.has(failure.code)) return { ...state, phase: 'consent', failure };
       // Never back to a consent screen after that: the request is used up (REQUEST_INVALID, the last send's VERIFIER_ERROR...).
-      return { phase: 'failed', failure: presentationFailureView(event.result.code, 'submit', { delivered: state.delivered }), credentialId: state.credentialId, delivered: state.delivered };
+      // A send that may have arrived, with sends left: scanning the same code again reopens it locked, so "scan again" is true.
+      const canScanAgain = MAYBE_SENT_CODES.has(failure.code) && state.sends + 1 < MAX_PRESENTATION_SENDS;
+      return { phase: 'failed', failure: presentationFailureView(event.result.code, 'submit', { delivered: state.delivered && !canScanAgain }), credentialId: state.credentialId, delivered: state.delivered };
     }
     case 'decline':
       return state.phase === 'consent' || state.phase === 'no-match' ? { phase: 'declined' } : state;
@@ -391,7 +408,7 @@ export function presentationActivityEntry(input: {
   requestRef?: string;
   /** How many times it was sent; said in the entry when more than once. */
   sends?: number;
-  /** A delivered share: until when the request stays locked to what was sent. */
+  /** A delivered share, or one that may have arrived (sent at least once, no success): until when the request stays locked to what was sent. */
   lockedUntil?: string | null;
 }): ActivityLog {
   const { t } = input;
@@ -411,7 +428,7 @@ export function presentationActivityEntry(input: {
     unread: false,
     ...(input.requestRef ? { requestRef: input.requestRef } : {}),
     ...(sends > 0 ? { sends } : {}),
-    ...(input.outcome === 'delivered' && input.lockedUntil ? { lockedUntil: input.lockedUntil } : {}),
+    ...((input.outcome === 'delivered' || (input.outcome !== 'success' && sends > 0)) && input.lockedUntil ? { lockedUntil: input.lockedUntil } : {}),
   };
 }
 
@@ -491,7 +508,7 @@ export function createPresentationActions(wallet: Pick<WalletApi, 'presentations
         let outcome = shareOutcomeOf(session.get());
         if (reachedBefore) {
           if (!posted) return null;
-          outcome = result.ok ? 'success' : 'delivered';
+          outcome = result.ok ? 'success' : wasDelivered(result) || !s.maybeSent ? 'delivered' : 'uncertain';
         }
         if (!outcome) return null;
         const entry = s.record ?? (record?.request === s.request ? record.entry : { id: newRecordId(), lockedUntil: new Date(now() + PIN_MS).toISOString() });

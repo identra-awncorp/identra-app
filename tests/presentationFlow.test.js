@@ -484,6 +484,8 @@ describe('sharing: a delivered request stays locked across remounts and restarts
   const { MAX_PRESENTATION_SENDS } = require('@identra/sdk-app');
   const { sentShareOf, PIN_MS } = require('../.tmp-test/src/native/domain/wallet/presentationFlow');
   const offered = () => request({ matches: [match('a'), match('b')] });
+  /** What sdk-app answers when the POST may have reached the verifier without a 200 (it pins the request then too). */
+  const MAYBE_SENT_ANSWERS = { 500: 'VERIFIER_ERROR', '503 for an X.509 document': 'VERIFIER_ERROR', 'connection dropped': 'NETWORK_ERROR', timeout: 'NETWORK_ERROR' };
   function pinningSdk({ answers, received = [], offer = offered, resolveFailures = [] }) {
     const pins = new Map();
     const open = new Map();
@@ -506,11 +508,14 @@ describe('sharing: a delivered request stays locked across remounts and restarts
           if (pin && (pin.credentialId !== choice.credentialId || pin.claimSetIndex !== choice.claimSetIndex)) return open.delete(r), fail('REQUEST_INVALID');
           const answer = answers[Math.min(received.length, answers.length - 1)];
           if (answer === 'cancel') return fail('USER_CANCELLED');
+          if (answer === 'key') return fail('KEY_INVALIDATED');
           open.delete(r);
           received.push({ credentialId: choice.credentialId, claims: r.matches.find((m) => m.credentialId === choice.credentialId).claimSets.find((c) => c.index === choice.claimSetIndex).claims.join(',') });
           if (answer === 'ok') return { ok: true };
           const sends = (pin?.sends ?? 0) + 1;
           pins.set(qr, { credentialId: choice.credentialId, claimSetIndex: choice.claimSetIndex, sends });
+          // M1: any other answer, or none, pins as well; the object is not kept (scan again).
+          if (MAYBE_SENT_ANSWERS[answer]) return fail(MAYBE_SENT_ANSWERS[answer]);
           if (sends >= MAX_PRESENTATION_SENDS) return fail('VERIFIER_ERROR');
           open.set(r, qr);
           return { ok: false, code: 'DID_RESOLUTION_UNAVAILABLE', delivered: true };
@@ -583,7 +588,10 @@ describe('sharing: a delivered request stays locked across remounts and restarts
     off.p.app = { ...off.p.app, logs: [] };
     off.m.unmount();
     const pinnedOnly = await off.p.mount(NOW + 30_000);
-    locked(pinnedOnly.state, off.lockedLook);
+    const ps = pinnedOnly.state;
+    assert.deepEqual([ps.phase, ps.delivered, ps.credentialId, ps.claimSetIndex], ['consent', true, 'b', 1]);
+    // The pin alone does not say which answer it followed: "may have been sent, only the same again" is true either way.
+    assert.deepEqual([ps.maybeSent, ps.failure.sentenceKey], [true, 'wallet.presentErrors.sentBefore']);
     assert.equal(pinnedOnly.state.record, null);
 
     // An untrusted requester: confirmed twice before the first send, so the reopened screen is that same locked "Gửi lại" screen.
@@ -720,18 +728,109 @@ describe('sharing: a delivered request stays locked across remounts and restarts
     assert.deepEqual([expired.state.phase, expired.state.delivered], ['consent', false]);
   });
 
+  it('M1: a send that may have arrived (500, 503 for an X.509 document, connection dropped, timeout) locks the request like the 503, after a reopen, a restart and with the history off', async () => {
+    for (const [answer, code] of Object.entries(MAYBE_SENT_ANSWERS)) {
+      for (const history of [true, false]) {
+        const name = `${answer}, history ${history ? 'on' : 'off'}`;
+        const p = phone(pinningSdk({ answers: [answer] }), { history });
+        const m = await p.mount();
+        m.dispatch({ type: 'select-document', credentialId: 'b' });
+        m.dispatch({ type: 'select-claim-set', index: 1 });
+        await m.share();
+        assert.deepEqual([m.state.phase, m.state.failure.code, m.state.failure.action], ['failed', code, 'scan-again'], name);
+        const until = new Date(NOW + PIN_MS).toISOString();
+        if (history) {
+          assert.deepEqual(p.app.logs.map((l) => [l.status, l.requestRef, l.sends, l.lockedUntil]), [['uncertain', QR, 1, until]], name);
+          assert.deepEqual(p.app.shareLocks, [], name);
+        } else {
+          assert.deepEqual(p.app.logs, [], name);
+          assert.deepEqual(p.app.shareLocks, [{ id: 'share-1', requestRef: QR, credentialId: 'b', sharedClaims: ['ho_ten', 'nganh'], sends: 1, lockedUntil: until, maybeSent: true }], name);
+        }
+        // The reviewer's PoC: the same QR reopened four times, each time trying the broad set and the other document.
+        for (let i = 1; i <= 4; i++) {
+          const again = await p.mount(NOW + i * 10_000);
+          const s = again.state;
+          assert.deepEqual([s.phase, s.delivered, s.maybeSent, s.credentialId, s.claimSetIndex, s.sends], ['consent', true, true, 'b', 1, 1], `${name}, reopen ${i}`);
+          assert.deepEqual([s.failure.titleKey, s.failure.sentenceKey], ['wallet.presentTitles.maybeSent', 'wallet.presentErrors.sentBefore'], name);
+          again.dispatch({ type: 'select-claim-set', index: 0 });
+          again.dispatch({ type: 'select-document', credentialId: 'a' });
+          assert.deepEqual([again.state.credentialId, again.state.claimSetIndex], ['b', 1], name);
+          // Straight to the wallet with the broad set: refused, nothing sent.
+          assert.deepEqual(await p.sdk.presentations.submit(again.state.request, { credentialId: 'b', claimSetIndex: 0 }), fail('REQUEST_INVALID'), name);
+          again.unmount();
+        }
+        assert.deepEqual(p.sdk.received, [{ credentialId: 'b', claims: NARROW }], `${name}: one POST, never the broad set`);
+
+        // Restarted: the SDK remembers nothing, the entry (or the lock) holds it, and the same selection can still be sent.
+        restart(p, { answers: ['ok'] });
+        const after = await p.mount(NOW + 60_000);
+        assert.equal(after.state.request.pinned, null);
+        assert.deepEqual([after.state.phase, after.state.delivered, after.state.maybeSent, after.state.credentialId, after.state.claimSetIndex, after.state.sends], ['consent', true, true, 'b', 1, 1], `${name}, restarted`);
+        after.dispatch({ type: 'select-claim-set', index: 0 });
+        await after.share();
+        assert.equal(after.state.phase, 'sent', name);
+        assert.deepEqual(p.sdk.received, [{ credentialId: 'b', claims: NARROW }, { credentialId: 'b', claims: NARROW }], name);
+        if (history) assert.deepEqual(p.entries().map((e) => [e.id, e.status, e.sends]), [['share-1', 'success', 2]], `${name}: the same entry, counted once`);
+        else assert.deepEqual([p.app.logs, p.app.shareLocks], [[], []], `${name}: the success lifts the lock`);
+      }
+    }
+  });
+
+  it('M1: repeated sends that may have arrived stop at MAX_PRESENTATION_SENDS; a resend on the locked screen that again may have arrived stays "may have been sent"', async () => {
+    const p = phone(pinningSdk({ answers: ['500'] }));
+    const first = await p.mount();
+    first.dispatch({ type: 'select-document', credentialId: 'b' });
+    first.dispatch({ type: 'select-claim-set', index: 1 });
+    await first.share();
+    for (let n = 2; n <= MAX_PRESENTATION_SENDS; n++) {
+      const m = await p.mount(NOW + n * 10_000);
+      assert.deepEqual([m.state.phase, m.state.sends], ['consent', n - 1]);
+      await m.share();
+      const last = n === MAX_PRESENTATION_SENDS;
+      assert.deepEqual([m.state.phase, m.state.failure.sentenceKey], ['failed', last ? 'wallet.presentErrors.afterDelivered' : 'wallet.presentErrors.submit.VERIFIER_ERROR'], `send ${n}`);
+      assert.deepEqual(p.entries().map((e) => [e.status, e.sends]), [['uncertain', n]], `send ${n}: still "may have been sent", one entry`);
+    }
+    const closed = await p.mount(NOW + 100_000);
+    assert.deepEqual([closed.state.phase, closed.state.delivered], ['failed', true]);
+    assert.deepEqual(p.sdk.received, Array(MAX_PRESENTATION_SENDS).fill({ credentialId: 'b', claims: NARROW }));
+  });
+
+  it('M1: a failure certainly before the send (cancelled prompt, key failure) locks nothing: the same QR reopens as an ordinary consent', async () => {
+    for (const answer of ['cancel', 'key']) {
+      for (const history of [true, false]) {
+        const p = phone(pinningSdk({ answers: [answer, 'ok'] }), { history });
+        const m = await p.mount();
+        m.dispatch({ type: 'select-document', credentialId: 'b' });
+        m.dispatch({ type: 'select-claim-set', index: 1 });
+        await m.share();
+        assert.deepEqual(p.app.shareLocks, [], answer);
+        m.unmount();
+        const again = await p.mount(NOW + 10_000);
+        assert.deepEqual([again.state.phase, again.state.delivered, again.state.credentialId, again.state.claimSetIndex], ['consent', false, 'a', 0], `${answer}, history ${history}`);
+        assert.deepEqual(p.sdk.received, [], answer);
+      }
+    }
+  });
+
   it('finds only this QR\'s "sent, no result" entry or lock: another request, another outcome or a missing count never lock it wrongly', () => {
     const OTHER = QR.replace('r1', 'r2');
     const until = new Date(NOW + PIN_MS).toISOString();
     const entry = { id: 'share-1', timestamp: new Date(NOW).toISOString(), type: 'share', status: 'pending', title: 't', description: 'd', partner: 'p', credentialId: 'b', sharedClaims: ['ho_ten', 'nganh'], requestRef: QR, sends: 2, lockedUntil: until };
-    const found = { id: 'share-1', lockedUntil: until, credentialId: 'b', claims: ['ho_ten', 'nganh'], sends: 2 };
+    const found = { id: 'share-1', lockedUntil: until, credentialId: 'b', claims: ['ho_ten', 'nganh'], sends: 2, maybeSent: false };
     assert.deepEqual(sentShareOf([entry], QR, []), found);
     assert.equal(sentShareOf([{ ...entry, requestRef: OTHER }], QR, []), null, 'another request\'s entry');
-    for (const status of ['success', 'failed', 'uncertain', undefined]) assert.equal(sentShareOf([{ ...entry, status }], QR, []), null, String(status));
+    for (const status of ['success', undefined]) assert.equal(sentShareOf([{ ...entry, status }], QR, []), null, String(status));
+    // A send that may have arrived (uncertain, or failed after it left) locks too, by the deadline written with it; without one it never left the phone.
+    const { lockedUntil: _until, ...undated } = entry;
+    for (const status of ['failed', 'uncertain']) {
+      assert.deepEqual(sentShareOf([{ ...entry, status }], QR, []), { ...found, maybeSent: true }, status);
+      assert.equal(sentShareOf([{ ...undated, status }], QR, []), null, `${status} without a deadline`);
+    }
     const { sends: _sends, ...uncounted } = entry;
     assert.equal(sentShareOf([uncounted], QR, []).sends, 1, 'an entry without a count was sent once');
     const lock = { id: 'share-9', requestRef: QR, credentialId: 'b', sharedClaims: ['ho_ten', 'nganh'], sends: 3, lockedUntil: until };
     assert.deepEqual(sentShareOf([entry], QR, [lock]), { ...found, id: 'share-9', sends: 3 }, 'a lock is newer than the entry');
+    assert.deepEqual(sentShareOf([], QR, [{ ...lock, maybeSent: true }]), { ...found, id: 'share-9', sends: 3, maybeSent: true });
     assert.deepEqual(sentShareOf([], QR, [{ ...lock, requestRef: OTHER }]), null, 'another request\'s lock');
 
     // On the screen: another request's pending entry leaves this one an ordinary consent.

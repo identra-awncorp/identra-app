@@ -107,7 +107,7 @@ export interface ActivityLog {
   requestRef?: string;
   /** For a presentation: how many times it was sent (the requester holds that many signed copies). */
   sends?: number;
-  /** For a share the requester received without a result: until when the request stays locked to what was sent. */
+  /** For a share the requester received without a result, or that may have arrived: until when the request stays locked to what was sent. */
   lockedUntil?: string;
 }
 
@@ -122,6 +122,8 @@ export interface ShareLock {
   sharedClaims: string[];
   sends: number;
   lockedUntil: string;
+  /** The send may have arrived (no clear answer), rather than "received, could not check". */
+  maybeSent?: true;
 }
 
 export interface PersonalInfo {

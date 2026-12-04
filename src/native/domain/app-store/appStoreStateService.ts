@@ -52,11 +52,12 @@ export function createActivityLog(
   };
 }
 
-/** The lock part of a delivered share's entry ("sent, no result", with its deadline); null for anything else. */
+/** The lock part of a share's entry that left the phone without a success ("sent, no result" or "may have been sent", with its deadline); null for anything else. */
 function shareLockOf(log: ActivityLog): ShareLock | null {
   const { id, requestRef, credentialId, sharedClaims, sends, lockedUntil } = log;
-  return log.type === 'share' && log.status === 'pending' && requestRef && credentialId && sharedClaims && sends && lockedUntil
-    ? { id, requestRef, credentialId, sharedClaims, sends, lockedUntil }
+  const unanswered = log.status === 'pending' || log.status === 'uncertain' || log.status === 'failed';
+  return log.type === 'share' && unanswered && requestRef && credentialId && sharedClaims && sends && lockedUntil
+    ? { id, requestRef, credentialId, sharedClaims, sends, lockedUntil, ...(log.status !== 'pending' ? { maybeSent: true as const } : {}) }
     : null;
 }
 

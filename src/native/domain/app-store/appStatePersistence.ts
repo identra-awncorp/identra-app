@@ -196,6 +196,7 @@ function parseShareLock(value: unknown): ShareLock | null {
     sharedClaims: value.sharedClaims as string[],
     sends: value.sends as number,
     lockedUntil: value.lockedUntil,
+    ...(value.maybeSent === true ? { maybeSent: true as const } : {}),
   };
 }
 
