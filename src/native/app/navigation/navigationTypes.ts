@@ -22,7 +22,6 @@ export type ScreenKey =
   | 'settings-display'
   | 'settings-governance'
   | 'settings-notifications'
-  | 'settings-sharing'
   | 'settings-data'
   | 'settings-help'
   | 'settings-about';

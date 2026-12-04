@@ -36,7 +36,6 @@ export const screenPaths: Record<ScreenKey, Href> = {
   'settings-display': '/settings-display',
   'settings-governance': '/settings-governance',
   'settings-notifications': '/settings-notifications',
-  'settings-sharing': '/settings-sharing',
   'settings-data': '/settings-data',
   'settings-help': '/settings-help',
   'settings-about': '/settings-about',

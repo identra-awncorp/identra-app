@@ -6,7 +6,6 @@ import {
   Database,
   Eye,
   Info,
-  LockKeyhole,
   LogOut,
   Menu,
   MessageCircle,
@@ -28,7 +27,6 @@ export function SettingsScreen({
   onOpenSecurity,
   onOpenGovernance,
   onOpenNotifications,
-  onOpenSharing,
   onOpenData,
   onOpenActivity,
   onOpenHelp,
@@ -43,7 +41,6 @@ export function SettingsScreen({
   onOpenSecurity: () => void;
   onOpenGovernance: () => void;
   onOpenNotifications: () => void;
-  onOpenSharing: () => void;
   onOpenData: () => void;
   onOpenActivity: () => void;
   onOpenHelp: () => void;
@@ -114,8 +111,7 @@ export function SettingsScreen({
 
       <Text style={[styles.settingsSectionTitle, { color: colors.text }]}>{t('settings.main.privacySection')}</Text>
       <Card colors={colors} style={styles.settingsList}>
-        <SettingsLink colors={colors} icon={LockKeyhole} title={t('settings.main.links.sharingTitle')} description={t('settings.main.links.sharingDescription')} onPress={onOpenSharing} />
-        <SettingsLink colors={colors} icon={Database} title={t('settings.main.links.dataTitle')} description={t('settings.main.links.dataDescription')} onPress={onOpenData} divider />
+        <SettingsLink colors={colors} icon={Database} title={t('settings.main.links.dataTitle')} description={t('settings.main.links.dataDescription')} onPress={onOpenData} />
         <SettingsLink colors={colors} icon={Eye} title={t('settings.main.links.activityTitle')} description={t('settings.main.links.activityDescription')} onPress={onOpenActivity} divider />
       </Card>
 

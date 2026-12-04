@@ -30,7 +30,6 @@ export default function SettingsRoute() {
         setReturnScreen('settings');
         router.push('/security');
       }}
-      onOpenSharing={() => router.push('/settings-sharing')}
       onLogout={async () => {
         await logout();
         router.replace('/login');

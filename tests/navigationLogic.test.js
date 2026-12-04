@@ -16,6 +16,12 @@ const {
 } = require('../.tmp-test/src/native/app/navigation/navigationLogic');
 
 describe('navigationLogic', () => {
+  it('LG-25: the sharing-permissions screen (three switches that saved nothing) is gone from the app', () => {
+    assert.equal('settings-sharing' in screenPaths, false);
+    assert.equal(getScreenForPathname('/settings-sharing'), null);
+    assert.equal(require('node:fs').existsSync(require('node:path').join(__dirname, '..', 'app', 'settings-sharing.tsx')), false);
+  });
+
   it('starts the app on chat list and maps every bottom tab to the intended root screen', () => {
     assert.equal(initialScreen, 'chat-list');
     assert.deepEqual(tabScreens, {
