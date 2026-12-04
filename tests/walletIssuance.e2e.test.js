@@ -356,8 +356,16 @@ describe('the app wallet receives a diploma from a DID issuer through CertNet (A
     const { box, session } = await receiveScreen(phone.wallet, qr);
     const answers = [];
     const wallet = { offers: { ...phone.wallet.offers, accept: async (o, i) => (answers.push(i), phone.wallet.offers.accept(o, i)) } };
-    world.gateway.state.down = true;
+    // CertNet goes silent once the code is spent (asked before the PIN since LG-02: a silent CertNet then stops before it).
+    const token = 'POST /issuers/truong-did/token';
+    const answerToken = listener.routes.get(token);
+    listener.routes.set(token, async (req) => {
+      const r = await answerToken(req);
+      world.gateway.state.down = true;
+      return r;
+    });
     await runAccept(session, wallet, txCode, 6);
+    listener.routes.set(token, answerToken);
     assert.deepEqual([box.state.phase, box.state.failure.code], ['resume', 'DID_RESOLUTION_UNAVAILABLE'], JSON.stringify(box.state));
     assert.deepEqual(await phone.wallet.credentials.list(), []);
     assert.equal(phone.db.raw.prepare('SELECT count(*) AS n FROM credentials').get().n, 0, 'nothing stored');

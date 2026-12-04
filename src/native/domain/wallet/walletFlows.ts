@@ -78,6 +78,12 @@ const RESUME_SENTENCES: Partial<Record<FailureCode, I18nKey>> = {
 /** Back on the PIN step with the code not redeemed: say that it was not sent, not that it is spent. */
 const NOT_REDEEMED_SENTENCES: Partial<Record<FailureCode, I18nKey>> = {
   NETWORK_ERROR: 'wallet.receive.notSent',
+  // LG-02: CertNet asked right before the PIN is sent did not answer; nothing was sent.
+  TRUST_LIST_UNAVAILABLE: 'wallet.receive.beforePin.TRUST_LIST_UNAVAILABLE',
+};
+/** A final failure before the PIN was sent (LG-02: CertNet no longer recognises the issuer). */
+const BEFORE_PIN_SENTENCES: Partial<Record<FailureCode, I18nKey>> = {
+  ISSUER_NOT_TRUSTED: 'wallet.receive.beforePin.ISSUER_NOT_TRUSTED',
 };
 
 /** What an `accept` failure says about the offer. Fields the SDK is adding are read defensively. */
@@ -116,7 +122,7 @@ function acceptFailure(state: Extract<ReceiveState, { phase: 'accepting' }>, out
   }
   // "Used" only when it is known: redeemed here, or the issuer no longer serves the offer.
   const codeSpent = codeRedeemed || code === 'OFFER_EXPIRED';
-  const sentenceKey = codeRedeemed ? (AFTER_PIN_SENTENCES[code] ?? base.sentenceKey) : base.sentenceKey;
+  const sentenceKey = codeRedeemed ? (AFTER_PIN_SENTENCES[code] ?? base.sentenceKey) : (BEFORE_PIN_SENTENCES[code] ?? base.sentenceKey);
   return {
     phase: 'accept-failed',
     issuerUri: state.offer.issuerUri,

@@ -2066,6 +2066,10 @@ export const en = {
         ISSUER_NOT_TRUSTED: 'CertNet does not recognise this issuer for this kind of document, so the wallet will not receive it. Your code has not been used and you did not have to enter the PIN. Contact the issuer.',
         TRUST_LIST_UNAVAILABLE: 'CertNet did not answer, so the wallet could not tell whether the issuer is recognised. Your code has not been used and you did not have to enter the PIN. Try again when you are online.',
       },
+      beforePin: {
+        ISSUER_NOT_TRUSTED: 'CertNet no longer recognises this issuer for this kind of document, so the wallet did not send the PIN. Your code has not been used. Contact the issuer.',
+        TRUST_LIST_UNAVAILABLE: 'CertNet did not answer, so the wallet did not send the PIN. Your code has not been used; try again when you are online.',
+      },
     },
     list: {
       title: 'My documents',

@@ -2025,6 +2025,10 @@ export const vi = {
         ISSUER_NOT_TRUSTED: 'CertNet không công nhận nơi cấp này cho loại giấy tờ này nên ví không nhận. Mã nhận của bạn chưa được dùng và bạn chưa phải nhập mã PIN. Hãy liên hệ nơi cấp.',
         TRUST_LIST_UNAVAILABLE: 'CertNet chưa trả lời nên ví chưa biết nơi cấp có được công nhận không. Mã nhận của bạn chưa được dùng và bạn chưa phải nhập mã PIN. Hãy thử lại khi có mạng.',
       },
+      beforePin: {
+        ISSUER_NOT_TRUSTED: 'CertNet không còn công nhận nơi cấp này cho loại giấy tờ này nên ví không gửi mã PIN. Mã nhận của bạn chưa được dùng. Hãy liên hệ nơi cấp.',
+        TRUST_LIST_UNAVAILABLE: 'CertNet chưa trả lời nên ví chưa gửi mã PIN. Mã nhận của bạn chưa được dùng; hãy thử lại khi có mạng.',
+      },
       afterPin: {
         USER_CANCELLED: 'Bạn đã hủy bước vân tay/khuôn mặt sau khi mã PIN được chấp nhận, nên giấy tờ chưa được lưu.',
         DEVICE_LOCKED: 'Điện thoại bị khóa giữa chừng nên giấy tờ chưa được lưu.',

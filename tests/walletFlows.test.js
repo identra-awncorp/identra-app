@@ -172,6 +172,15 @@ describe('receive flow', () => {
     assert.equal(shouldClearPin(accepting, required), false);
   });
 
+  it('LG-02: CertNet asked right before the PIN: silent → the PIN step again, nothing sent; no longer recognising → final, the code not used', () => {
+    const silent = receiveReducer(accepting, { type: 'accepted', result: failed('TRUST_LIST_UNAVAILABLE', true, false) });
+    assert.deepEqual([silent.phase, silent.failure.sentenceKey], ['consent', 'wallet.receive.beforePin.TRUST_LIST_UNAVAILABLE']);
+    assert.match(translate('vi', silent.failure.sentenceKey), /ví chưa gửi mã PIN/);
+    const refused = receiveReducer(accepting, { type: 'accepted', result: failed('ISSUER_NOT_TRUSTED', false, false) });
+    assert.deepEqual([refused.phase, refused.codeSpent, refused.failure.sentenceKey], ['accept-failed', false, 'wallet.receive.beforePin.ISSUER_NOT_TRUSTED']);
+    assert.match(translate('en', refused.failure.sentenceKey), /did not send the PIN/);
+  });
+
   it('says the code is used only when it was redeemed or the issuer says it is gone; otherwise a new code is needed', () => {
     for (const code of ['USER_CANCELLED', 'DEVICE_LOCKED', 'NETWORK_ERROR', 'STORAGE_ERROR', 'KEY_INVALIDATED']) {
       const s = receiveReducer(accepting, { type: 'accepted', result: failed(code, false, true) });
