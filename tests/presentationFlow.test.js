@@ -12,6 +12,7 @@ const {
   presentationActivityEntry,
   presentReducer,
   purposeText,
+  recheckOfferedStatuses,
   RETRY_LATER_CODES,
   secondsLeft,
   shareBlock,
@@ -160,6 +161,44 @@ describe('sharing: choosing a document', () => {
       const s = presentReducer(resolved(request({ matches: [match('bad'), match('good')] })), { type: 'statuses', statuses: { bad: status, good: 'verified' } });
       assert.deepEqual([s.credentialId, shareBlock(s)], ['good', null], status);
     }
+  });
+});
+
+describe('sharing: the status is read again when the consent opens (LG-11)', () => {
+  const two = () => resolved(request({ matches: [match('c1'), match('c2')] }));
+  const session = (box) => ({ get: () => box.state, dispatch: (e) => (box.state = presentReducer(box.state, e)) });
+
+  it('asks the SDK for every offered document\'s status fresh, all at once; a revoked one ends in the existing block and the selection moves to a document that can be shared', async () => {
+    const box = { state: presentReducer(two(), { type: 'statuses', statuses: { c1: 'verified', c2: 'verified' } }) };
+    assert.equal(shareBlock(box.state), null, 'the stored status says all is well');
+    const calls = [];
+    const wallet = { credentials: { refreshStatus: async (id, options) => (calls.push([id, options]), { ok: true, status: id === 'c1' ? 'revoked' : 'valid' }) } };
+    await recheckOfferedStatuses(wallet, box.state.request, session(box));
+    assert.deepEqual(calls, [['c1', { fresh: true }], ['c2', { fresh: true }]]);
+    assert.deepEqual([box.state.statuses.c1, box.state.statuses.c2, box.state.credentialId, shareBlock(box.state)], ['revoked', 'verified', 'c2', null]);
+    assert.equal(box.state.phase, 'consent', 'the screen was never held back');
+  });
+
+  it('a single document found revoked or suspended since: the block says the requester will not accept it, and the person can check again', async () => {
+    for (const [fresh, block] of [['revoked', 'revoked'], ['suspended', 'suspended']]) {
+      const box = { state: presentReducer(resolved(request()), { type: 'statuses', statuses: { c1: 'verified' } }) };
+      await recheckOfferedStatuses({ credentials: { refreshStatus: async () => ({ ok: true, status: fresh }) } }, box.state.request, session(box));
+      assert.equal(shareBlock(box.state), block);
+      assert.match(t(`wallet.present.${block}Block`), /bên yêu cầu sẽ không chấp nhận/);
+      assert.equal(presentReducer(box.state, { type: 'submit' }), box.state, 'nothing is signed for it');
+    }
+  });
+
+  it('a check that fails (thrown, or an SDK failure) keeps the stored status and never blocks; a screen that has gone is not updated', async () => {
+    const stored = presentReducer(resolved(request()), { type: 'statuses', statuses: { c1: 'verified' } });
+    for (const refreshStatus of [async () => { throw new Error('offline'); }, async () => ({ ok: false, code: 'NETWORK_ERROR' })]) {
+      const box = { state: stored };
+      await recheckOfferedStatuses({ credentials: { refreshStatus } }, stored.request, session(box));
+      assert.equal(box.state, stored);
+    }
+    const gone = { state: stored };
+    await recheckOfferedStatuses({ credentials: { refreshStatus: async () => ({ ok: true, status: 'revoked' }) } }, stored.request, session(gone), () => false);
+    assert.equal(gone.state, stored);
   });
 });
 

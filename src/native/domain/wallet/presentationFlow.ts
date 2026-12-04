@@ -5,7 +5,7 @@ import { VCT } from '@identra/sdk-core';
 
 import type { I18nKey } from '../../i18n';
 import type { ActivityLog, CredentialStatus, ShareLock } from '../../types';
-import { diplomaClaimLabelKeys, displayClaims, documentNameKeys, documentTypeOf, type DiplomaClaim } from './credentialPresentation';
+import { credentialStatusFromVault, diplomaClaimLabelKeys, displayClaims, documentNameKeys, documentTypeOf, type DiplomaClaim } from './credentialPresentation';
 import type { WalletApi } from './walletContainer';
 import type { FlowSession } from './walletFlows';
 import { failureCodeOfError, MAYBE_SENT_CODES, presentationFailureView, type FailureCode, type FailureView } from './walletMessages';
@@ -148,6 +148,22 @@ export function shareBlock(state: ConsentState): ShareBlock | null {
 function firstChoice(request: ResolvedPresentation, statuses: Record<string, CredentialStatus> = {}): PresentationMatch {
   // A document that can be shared before one that is revoked or suspended.
   return request.matches.find((m) => !isBlocking(statuses[m.credentialId])) ?? request.matches[0]!;
+}
+
+/**
+ * When the consent opens, the wallet reads the status of every offered document again, fresh from the issuer
+ * (LG-11), all at once and without holding the screen: the screen shows the stored status meanwhile. A document
+ * now revoked, suspended or invalid ends in the existing block ("they will not accept it") and the selection
+ * moves to one that can be shared; one whose check failed keeps the stored status. `live`: false once the
+ * screen has gone.
+ */
+export async function recheckOfferedStatuses(wallet: Pick<WalletApi, 'credentials'>, request: ResolvedPresentation, session: FlowSession<PresentState, PresentEvent>, live: () => boolean = () => true): Promise<void> {
+  await Promise.all(
+    request.matches.map(async (m) => {
+      const r = await wallet.credentials.refreshStatus(m.credentialId, { fresh: true }).catch(() => null);
+      if (r?.ok && live()) session.dispatch({ type: 'statuses', statuses: { [m.credentialId]: credentialStatusFromVault(r.status) } });
+    }),
+  );
 }
 
 /** The end of a request the requester already received: nothing more can be sent, what was sent stays sent. */

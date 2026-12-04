@@ -15,6 +15,7 @@ import {
   presentationActivityEntry,
   presentReducer,
   purposeText,
+  recheckOfferedStatuses,
   secondsLeft,
   sentShareOf,
   shareBlock,
@@ -127,6 +128,8 @@ export function PresentCredentialScreen({
       if (!live) return;
       setSummaries(byId);
       dispatch({ type: 'statuses', statuses: Object.fromEntries(request.matches.map((m) => [m.credentialId, credentialStatusFromVault(byId[m.credentialId]?.status ?? null)])) });
+      // The stored status can be old (a revocation since): read it fresh now, while the values load below.
+      if (request.matches.length > 0) void recheckOfferedStatuses(wallet, request, { get: () => stateRef.current, dispatch }, () => live);
       for (const m of request.matches) {
         const r = await wallet.credentials.get(m.credentialId).catch(() => null);
         if (live && r?.ok) setClaims((c) => ({ ...c, [m.credentialId]: r.credential.claims }));
@@ -178,7 +181,7 @@ export function PresentCredentialScreen({
 
   const refreshStatus = async (credentialId: string) => {
     dispatch({ type: 'refresh-status' });
-    const r = await wallet.credentials.refreshStatus(credentialId).catch(() => null);
+    const r = await wallet.credentials.refreshStatus(credentialId, { fresh: true }).catch(() => null);
     dispatch({ type: 'status-refreshed', credentialId, status: r?.ok ? credentialStatusFromVault(r.status) : null });
   };
 
