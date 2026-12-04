@@ -311,7 +311,7 @@ export function PresentCredentialScreen({
             <FailureNotice colors={colors} failure={state.failure} />
             {state.delivered ? (
               historyKept ? <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t('wallet.present.deliveredInHistory')}</Text> : null
-            ) : MAYBE_SENT_CODES.has(state.failure.code) ? null : (
+            ) : MAYBE_SENT_CODES.has(state.failure.code) || state.failure.code === 'REQUEST_ANSWERED' ? null : (
               <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t('wallet.present.nothingSent')}</Text>
             )}
             <View style={walletStyles.actions}>

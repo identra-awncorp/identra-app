@@ -127,6 +127,17 @@ configures it, stores one column and says on screen which path was used.
   per request. `REQUEST_INVALID` at resolve for a QR with such an entry (its sends are used up) is
   "Yêu cầu không còn dùng được" with "what was sent stays sent", not "this code is not valid"; without
   the entry or lock (both gone: cleared, or past the 600 s) the app cannot tell and says the generic sentence.
+- **After a send that may have arrived** (5xx, dropped connection, timeout; LG-16): the SDK keeps the same resolved request usable
+  for a resend of the same answer, so the locked screen stays (same request, "Gửi lại", never another choice) and a later `ok`
+  is the ordinary "Đã gửi". Only the last allowed send ends the flow, and then it says the requester MAY have received it.
+  `{ NETWORK_ERROR, notSent: true }` (LG-07: the SDK knows nothing left the phone; the app's fetch adapter cannot tell yet,
+  see below) keeps the consent usable, locks and counts nothing and records nothing. `REQUEST_ANSWERED` (another response
+  answered first): what was sent was not used. `decline` is async (it may tell a trusted requester); the screen does not wait.
+- **Offline detection (LG-07)**: the app has no connectivity module (no expo-network / NetInfo), so `createHttpFetch` cannot throw
+  the SDK's `NotSentError`; every network failure there stays "maybe sent" until one is added.
+- **On opening the consent** the status of every offered document is read again, fresh (LG-11, `recheckOfferedStatuses`); a
+  document now revoked, suspended or invalid ends in the existing block.
+
 - **History off** (`flowSettings.identity.activityLogging`): no entry is written, but the lock must not
   depend on that setting. `addActivityLogToAppState` keeps instead a `ShareLock` (`PersistedAppState.shareLocks`,
   stored in the same encrypted identity envelope, validated as strictly as the logs): only the request

@@ -122,7 +122,7 @@ export type PresentEvent =
   | { type: 'status-refreshed'; credentialId: string; status: CredentialStatus | null }
   | { type: 'tick'; nowMs: number }
   | { type: 'submit' }
-  | { type: 'submitted'; result: { ok: true } | WalletFailure | { ok: false; code: FailureCode; delivered?: true } }
+  | { type: 'submitted'; result: { ok: true } | WalletFailure | { ok: false; code: FailureCode; delivered?: true; notSent?: true } }
   | { type: 'decline' }
   /** Try the same QR again after a "check later" refusal. */
   | { type: 'retry' };
@@ -167,7 +167,10 @@ export async function recheckOfferedStatuses(wallet: Pick<WalletApi, 'credential
 }
 
 /** The end of a request the requester already received: nothing more can be sent, what was sent stays sent. */
-const closedAfterDelivery = (credentialId: string): PresentState => ({ phase: 'failed', failure: presentationFailureView('REQUEST_INVALID', 'resolve', { delivered: true }), credentialId, delivered: true });
+const closedAfterDelivery = (credentialId: string, maybeSent: boolean): PresentState => ({ phase: 'failed', failure: presentationFailureView('REQUEST_INVALID', 'resolve', { delivered: true, maybeSent }), credentialId, delivered: true });
+
+/** The SDK's "certainly never left the phone" (offline): nothing was sent, nothing is pinned or counted. */
+const wasNotSent = (result: { ok: false; code: FailureCode; notSent?: unknown }): boolean => result.code === 'NETWORK_ERROR' && result.notSent === true;
 
 const sameNames = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((n) => b.includes(n));
 
@@ -203,14 +206,15 @@ export function presentReducer(state: PresentState, event: PresentEvent): Presen
       const sent = event.sent ?? null;
       if (!result.ok) {
         // The same QR once its sends are used up: the history says it was sent, so not "this code is not valid".
-        if (sent && result.code === 'REQUEST_INVALID') return closedAfterDelivery(sent.credentialId);
+        if (sent && result.code === 'REQUEST_INVALID') return closedAfterDelivery(sent.credentialId, sent.maybeSent);
         const failure = presentationFailureView(result.code, 'resolve');
         return { phase: 'refused', failure, retryLater: RETRY_LATER_CODES.has(failure.code) };
       }
       const request = result.request;
       // A request already delivered opens locked, as after the first "could not check" answer, never as an ordinary consent.
       const lock = lockOf(request, sent, event.nowMs);
-      if (lock === 'closed') return closedAfterDelivery(request.pinned?.credentialId ?? sent!.credentialId);
+      // With no history entry only the SDK's pin is known, and a pin means the send may have arrived.
+      if (lock === 'closed') return closedAfterDelivery(request.pinned?.credentialId ?? sent!.credentialId, sent ? sent.maybeSent : true);
       if (request.matches.length === 0) {
         return { phase: 'no-match', request, documentNameKey: documentNameKeys[documentTypeOf(VCT.diploma)] };
       }
@@ -271,17 +275,28 @@ export function presentReducer(state: PresentState, event: PresentEvent): Presen
         const claims = match.claimSets.find((c) => c.index === state.claimSetIndex)!.claims;
         return { phase: 'sent', verifierName: state.request.verifier.trusted ? state.request.verifier.ten : null, credentialId: state.credentialId, claims: [...claims] };
       }
+      // The answer certainly never left the phone (offline, LG-07): the SDK pinned and counted nothing and keeps this request usable.
+      if (wasNotSent(event.result)) return { ...state, phase: 'consent', failure: presentationFailureView('NETWORK_ERROR', 'submit', { notSent: true, delivered: state.delivered }) };
       const failure = presentationFailureView(event.result.code, 'submit');
       if (wasDelivered(event.result)) {
         // The SDK answers the last allowed send with VERIFIER_ERROR; after a restart its count starts again, the history's does not.
         const sends = state.sends + 1;
-        return sends >= MAX_PRESENTATION_SENDS ? closedAfterDelivery(state.credentialId) : { ...state, phase: 'consent', failure, delivered: true, maybeSent: false, sends };
+        return sends >= MAX_PRESENTATION_SENDS ? closedAfterDelivery(state.credentialId, false) : { ...state, phase: 'consent', failure, delivered: true, maybeSent: false, sends };
       }
       if (BACK_TO_CONSENT.has(failure.code)) return { ...state, phase: 'consent', failure };
-      // Never back to a consent screen after that: the request is used up (REQUEST_INVALID, the last send's VERIFIER_ERROR...).
-      // A send that may have arrived, with sends left: scanning the same code again reopens it locked, so "scan again" is true.
-      const canScanAgain = MAYBE_SENT_CODES.has(failure.code) && state.sends + 1 < MAX_PRESENTATION_SENDS;
-      return { phase: 'failed', failure: presentationFailureView(event.result.code, 'submit', { delivered: state.delivered && !canScanAgain }), credentialId: state.credentialId, delivered: state.delivered };
+      if (MAYBE_SENT_CODES.has(failure.code)) {
+        // The answer may have reached the requester (5xx, dropped connection, no answer in time; LG-16). The SDK keeps this very
+        // request usable for a resend of the same answer, and a requester that already had it answers ok: so the locked screen
+        // stays ("Gửi lại" with the same choice, never another one: M1) and a later ok is the ordinary "Đã gửi".
+        const sends = state.sends + 1;
+        // "Received" stays true only when an earlier send was known to arrive (the requester said it could not check).
+        const maybeSent = !state.delivered || state.maybeSent;
+        // The SDK answers the last allowed send like any other (its code stays, so the history keeps "may have been sent").
+        if (sends >= MAX_PRESENTATION_SENDS) return { phase: 'failed', failure: presentationFailureView(event.result.code, 'submit', { delivered: true, maybeSent }), credentialId: state.credentialId, delivered: true };
+        return { ...state, phase: 'consent', failure: sentBeforeView(), delivered: true, maybeSent, sends };
+      }
+      // Never back to a consent screen after that: the request is used up or refused (REQUEST_INVALID, REQUEST_ANSWERED...).
+      return { phase: 'failed', failure: presentationFailureView(event.result.code, 'submit', { delivered: state.delivered, maybeSent: state.maybeSent }), credentialId: state.credentialId, delivered: state.delivered };
     }
     case 'decline':
       return state.phase === 'consent' || state.phase === 'no-match' ? { phase: 'declined' } : state;
@@ -512,7 +527,7 @@ export function createPresentationActions(wallet: Pick<WalletApi, 'presentations
         const reachedBefore = s.delivered;
         session.dispatch({ type: 'submit' });
         onSubmit?.();
-        let result: { ok: true } | WalletFailure | { ok: false; code: FailureCode; delivered?: true };
+        let result: { ok: true } | WalletFailure | { ok: false; code: FailureCode; delivered?: true; notSent?: true };
         try {
           result = await wallet.presentations.submit(s.request, choice);
         } catch (error) {
@@ -520,12 +535,10 @@ export function createPresentationActions(wallet: Pick<WalletApi, 'presentations
         }
         session.dispatch({ type: 'submitted', result });
         // The answer left the phone: received (ok, delivered) or maybe received (no confirmation).
-        const posted = result.ok || wasDelivered(result) || MAYBE_SENT_CODES.has(result.code);
+        const posted = result.ok || wasDelivered(result) || (MAYBE_SENT_CODES.has(result.code) && !wasNotSent(result));
         let outcome = shareOutcomeOf(session.get());
-        if (reachedBefore) {
-          if (!posted) return null;
-          outcome = result.ok ? 'success' : wasDelivered(result) || !s.maybeSent ? 'delivered' : 'uncertain';
-        }
+        if (posted) outcome = result.ok ? 'success' : wasDelivered(result) || (reachedBefore && !s.maybeSent) ? 'delivered' : 'uncertain';
+        else if (reachedBefore) return null;
         if (!outcome) return null;
         const entry = s.record ?? (record?.request === s.request ? record.entry : { id: newRecordId(), lockedUntil: new Date(now() + PIN_MS).toISOString() });
         record = { request: s.request, entry };

@@ -261,7 +261,15 @@ describe('sharing: countdown and submit', () => {
     }
     const unchecked = presentReducer(submitting, { type: 'submitted', result: fail('DID_RESOLUTION_UNAVAILABLE') });
     assert.deepEqual([unchecked.phase, unchecked.failure.code, unchecked.failure.action, unchecked.claimSetIndex], ['consent', 'DID_RESOLUTION_UNAVAILABLE', 'retry', 1]);
-    for (const [code, action] of [['KEY_INVALIDATED', 'request-again'], ['KEY_NOT_FOUND', 'request-again'], ['VERIFIER_ERROR', 'scan-again'], ['NETWORK_ERROR', 'scan-again'], ['REQUEST_EXPIRED', 'close'], ['REQUEST_INVALID', 'close'], ['STORAGE_ERROR', 'retry']]) {
+    for (const code of ['VERIFIER_ERROR', 'NETWORK_ERROR']) {
+      // LG-16: an answer that may have arrived keeps the SAME request on a locked screen (resend the same choice), never another one.
+      const back = presentReducer(submitting, { type: 'submitted', result: fail(code) });
+      assert.deepEqual([back.phase, back.failure.code, back.delivered, back.maybeSent, back.sends, back.claimSetIndex], ['consent', 'VERIFIER_ERROR', true, true, 1, 1], code);
+      assert.equal(back.failure.sentenceKey, 'wallet.presentErrors.sentBefore');
+      assert.equal(presentReducer(back, { type: 'select-claim-set', index: 0 }), back, 'no other choice after a send that may have arrived');
+      assert.equal(presentReducer(back, { type: 'submit' }).phase, 'submitting', 'Gửi lại');
+    }
+    for (const [code, action] of [['KEY_INVALIDATED', 'request-again'], ['KEY_NOT_FOUND', 'request-again'], ['REQUEST_EXPIRED', 'close'], ['REQUEST_INVALID', 'close'], ['REQUEST_ANSWERED', 'close'], ['STORAGE_ERROR', 'retry']]) {
       const failed = presentReducer(submitting, { type: 'submitted', result: fail(code) });
       assert.deepEqual([failed.phase, failed.failure.code, failed.failure.action], ['failed', code, action], code);
     }
@@ -364,7 +372,9 @@ describe('sharing: the screen\'s actions (what is really submitted)', () => {
       const s = screen(request());
       s.answer(result);
       assert.equal((await s.actions.share()).outcome, outcome, JSON.stringify(result));
-      assert.equal(shareOutcomeOf(s.box.state), outcome);
+      // A send that may have arrived stays on the locked screen (LG-16); anything else ends or is read from the state.
+      if (outcome === 'uncertain') assert.deepEqual([s.box.state.phase, s.box.state.delivered, s.box.state.maybeSent], ['consent', true, true]);
+      else assert.equal(shareOutcomeOf(s.box.state), outcome);
     }
     const cancelled = screen(request());
     cancelled.answer(fail('USER_CANCELLED'));
@@ -396,6 +406,8 @@ describe('sharing: the screen\'s actions (what is really submitted)', () => {
           open = false;
           if (answer === 'ok') return { ok: true };
           if (answer === '503' && sent.length < MAX_PRESENTATION_SENDS) return (open = true), (pinned = choice), { ok: false, code: 'DID_RESOLUTION_UNAVAILABLE', delivered: true };
+          // A dropped connection may have arrived: the SDK keeps this same request usable for a resend of the same answer (LG-16).
+          if (answer === 'NETWORK_ERROR' && sent.length < MAX_PRESENTATION_SENDS) return (open = true), (pinned = choice), fail('NETWORK_ERROR');
           return fail(answer === '503' ? 'VERIFIER_ERROR' : answer);
         },
         decline: () => (open ? ((open = false), { ok: true }) : fail('REQUEST_INVALID')),
@@ -450,12 +462,22 @@ describe('sharing: the screen\'s actions (what is really submitted)', () => {
     assert.deepEqual([stopped.state.phase, stopped.declined, stopped.logs], ['declined', true, [SENT_ENTRY]]);
 
     // NETWORK_ERROR: the resend left the phone (it may have arrived), so the entry counts it.
-    for (const [answers, code, entry] of [[['503', 'REQUEST_INVALID'], 'REQUEST_INVALID', SENT_ENTRY], [['503', 'NETWORK_ERROR'], 'NETWORK_ERROR', sentTimes(2)], [['503', 'REQUEST_EXPIRED'], 'REQUEST_EXPIRED', SENT_ENTRY]]) {
+    for (const [answers, code, entry] of [[['503', 'REQUEST_INVALID'], 'REQUEST_INVALID', SENT_ENTRY], [['503', 'REQUEST_EXPIRED'], 'REQUEST_EXPIRED', SENT_ENTRY]]) {
       const ended = await historyAfter(answers, ['share', 'share', 'share']);
       assert.deepEqual([ended.state.phase, ended.state.delivered, ended.state.failure.code], ['failed', true, code], code);
       assert.deepEqual(ended.logs, [entry], `${code}: never "failed" or "may have been sent" for what the requester received`);
       assert.equal(ended.sent.length, answers.length, `${code}: the flow ended, no further send`);
     }
+  });
+
+  it('LG-16: after "could not check", a resend that may have arrived stays on the locked screen (same request, same choice) and counts; the last allowed send ends the flow, still "sent, no result"', async () => {
+    const stay = await historyAfter(['503', 'NETWORK_ERROR'], ['share', 'share']);
+    assert.deepEqual([stay.state.phase, stay.state.delivered, stay.state.maybeSent, stay.state.sends, stay.state.credentialId, stay.state.claimSetIndex], ['consent', true, false, 2, 'b', 1], 'the requester is still known to have the first one');
+    assert.deepEqual(stay.logs, [sentTimes(2)]);
+    const ended = await historyAfter(['503', 'NETWORK_ERROR'], ['share', 'share', 'share']);
+    assert.deepEqual([ended.state.phase, ended.state.failure.code, ended.state.delivered], ['failed', 'NETWORK_ERROR', true]);
+    assert.equal(ended.state.failure.sentenceKey, 'wallet.presentErrors.afterDelivered', 'the first send was received for sure');
+    assert.deepEqual([ended.logs, ended.sent.length], [[sentTimes(3)], 3]);
   });
 
   it('never loops: the SDK\'s last allowed send is VERIFIER_ERROR, which ends the flow with a truthful message', async () => {
@@ -490,6 +512,50 @@ describe('sharing: the screen\'s actions (what is really submitted)', () => {
       assert.equal(await s.actions.share(), null, code);
       assert.equal(s.calls.submit.length, 2, code);
     }
+  });
+
+  it('LG-14: decline is async in the SDK (it may tell the requester): leaving does not wait for it and an async refusal or rejection never escapes', async () => {
+    const seen = [];
+    for (const decline of [async () => ({ ok: true, notified: true }), async () => ({ ok: false, code: 'NETWORK_ERROR' }), async () => { throw new Error('offline'); }, () => { throw new Error('sync'); }]) {
+      const box = { state: resolved(request()) };
+      const actions = createPresentationActions({ presentations: { submit: async () => ({ ok: true }), decline: (r) => (seen.push(r), decline()) } }, { get: () => box.state, dispatch: (e) => (box.state = presentReducer(box.state, e)) });
+      assert.equal(actions.leave(), undefined, 'leave returns at once');
+      await new Promise((resolve) => setImmediate(resolve)); // an unhandled rejection would fail the run here
+    }
+    assert.equal(seen.length, 4, 'every leave asked the SDK to decline the open request');
+  });
+
+  it('LG-07: an answer that certainly never left the phone (offline) keeps the consent usable, records nothing, counts nothing, and says nothing was sent', async () => {
+    const offline = { ok: false, code: 'NETWORK_ERROR', notSent: true };
+    const s = screen(request());
+    s.answer(offline);
+    for (let i = 0; i < 3; i++) {
+      assert.equal(await s.actions.share(), null, 'nothing to put in the history');
+      const st = s.box.state;
+      assert.deepEqual([st.phase, st.delivered, st.maybeSent, st.sends, st.failure.code, st.failure.action], ['consent', false, false, 0, 'NETWORK_ERROR', 'retry'], `try ${i + 1}: not the locked "may have been sent" state`);
+      assert.deepEqual([t(st.failure.titleKey), t(st.failure.sentenceKey)], ['Chưa gửi được', 'Chưa gửi được: điện thoại đang mất mạng. Chưa có gì được gửi. Bấm Chia sẻ khi có mạng.']);
+      assert.equal(shareBlock(st), null);
+    }
+    s.answer({ ok: true });
+    assert.equal((await s.actions.share()).outcome, 'success');
+    assert.equal(s.box.state.phase, 'sent');
+    // Without notSent the same code is still "may have been sent" (pinned by the SDK): the locked screen.
+    const lost = screen(request());
+    lost.answer(fail('NETWORK_ERROR'));
+    assert.equal((await lost.actions.share()).outcome, 'uncertain');
+    assert.deepEqual([lost.box.state.phase, lost.box.state.delivered], ['consent', true]);
+    // On the locked screen an offline resend changes nothing: still locked, the earlier send is not rewritten, "Gửi lại" is named.
+    const locked = screen(request());
+    locked.answer({ ok: false, code: 'DID_RESOLUTION_UNAVAILABLE', delivered: true });
+    await locked.actions.share();
+    locked.answer(offline);
+    assert.equal(await locked.actions.share(), null);
+    const st = locked.box.state;
+    assert.deepEqual([st.phase, st.delivered, st.sends], ['consent', true, 1]);
+    assert.equal(t(st.failure.sentenceKey), 'Chưa gửi được: điện thoại đang mất mạng. Lần gửi này chưa đi được. Bấm Gửi lại khi có mạng.');
+    // Only NETWORK_ERROR can be "not sent".
+    assert.equal(presentReducer(presentReducer(resolved(request()), { type: 'submit' }), { type: 'submitted', result: { ok: false, code: 'VERIFIER_ERROR', notSent: true } }).phase, 'consent', 'a VERIFIER_ERROR is the locked consent as any maybe-sent answer');
+    for (const locale of ['vi', 'en']) for (const k of ['NETWORK_NOT_SENT', 'NETWORK_NOT_SENT_AGAIN']) assert.notEqual(translate(locale, `wallet.presentErrors.submit.${k}`), `wallet.presentErrors.submit.${k}`);
   });
 
   it('never submits a blocked document', async () => {
@@ -553,8 +619,8 @@ describe('sharing: a delivered request stays locked across remounts and restarts
           if (answer === 'ok') return { ok: true };
           const sends = (pin?.sends ?? 0) + 1;
           pins.set(qr, { credentialId: choice.credentialId, claimSetIndex: choice.claimSetIndex, sends });
-          // M1: any other answer, or none, pins as well; the object is not kept (scan again).
-          if (MAYBE_SENT_ANSWERS[answer]) return fail(MAYBE_SENT_ANSWERS[answer]);
+          // M1: any other answer, or none, pins as well. LG-16: the object stays usable for a resend of the same answer while sends are left.
+          if (MAYBE_SENT_ANSWERS[answer]) return sends < MAX_PRESENTATION_SENDS && open.set(r, qr), fail(MAYBE_SENT_ANSWERS[answer]);
           if (sends >= MAX_PRESENTATION_SENDS) return fail('VERIFIER_ERROR');
           open.set(r, qr);
           return { ok: false, code: 'DID_RESOLUTION_UNAVAILABLE', delivered: true };
@@ -776,7 +842,9 @@ describe('sharing: a delivered request stays locked across remounts and restarts
         m.dispatch({ type: 'select-document', credentialId: 'b' });
         m.dispatch({ type: 'select-claim-set', index: 1 });
         await m.share();
-        assert.deepEqual([m.state.phase, m.state.failure.code, m.state.failure.action], ['failed', code, 'scan-again'], name);
+        // LG-16: the locked screen stays, on this same request: "Gửi lại" with the same choice, nothing else.
+        assert.deepEqual([m.state.phase, m.state.delivered, m.state.maybeSent, m.state.sends, m.state.credentialId, m.state.claimSetIndex], ['consent', true, true, 1, 'b', 1], name);
+        assert.deepEqual([m.state.failure.titleKey, m.state.failure.sentenceKey], ['wallet.presentTitles.maybeSent', 'wallet.presentErrors.sentBefore'], `${name} (${code})`);
         const until = new Date(NOW + PIN_MS).toISOString();
         if (history) {
           assert.deepEqual(p.app.logs.map((l) => [l.status, l.requestRef, l.sends, l.lockedUntil]), [['uncertain', QR, 1, until]], name);
@@ -826,12 +894,38 @@ describe('sharing: a delivered request stays locked across remounts and restarts
       assert.deepEqual([m.state.phase, m.state.sends], ['consent', n - 1]);
       await m.share();
       const last = n === MAX_PRESENTATION_SENDS;
-      assert.deepEqual([m.state.phase, m.state.failure.sentenceKey], ['failed', last ? 'wallet.presentErrors.afterDelivered' : 'wallet.presentErrors.submit.VERIFIER_ERROR'], `send ${n}`);
+      // Each resend that may have arrived stays on the locked screen; the last allowed one ends the flow and does not say the requester RECEIVED it.
+      assert.deepEqual([m.state.phase, m.state.failure.sentenceKey], [last ? 'failed' : 'consent', last ? 'wallet.presentErrors.afterMaybeSent' : 'wallet.presentErrors.sentBefore'], `send ${n}`);
       assert.deepEqual(p.entries().map((e) => [e.status, e.sends]), [['uncertain', n]], `send ${n}: still "may have been sent", one entry`);
     }
     const closed = await p.mount(NOW + 100_000);
     assert.deepEqual([closed.state.phase, closed.state.delivered], ['failed', true]);
+    // The locked screen after the sends are used up must not claim the requester received what may not have arrived (LG-07 c).
+    assert.equal(closed.state.failure.sentenceKey, 'wallet.presentErrors.afterMaybeSent');
+    for (const [locale, claim, hedge] of [['vi', /Bên yêu cầu đã nhận/, /có thể đã nhận/], ['en', /The requester received what you sent/, /may have received/]]) {
+      const text = translate(locale, closed.state.failure.sentenceKey);
+      assert.deepEqual([claim.test(text), hedge.test(text)], [false, true], `${locale}: "${text}"`);
+    }
     assert.deepEqual(p.sdk.received, Array(MAX_PRESENTATION_SENDS).fill({ credentialId: 'b', claims: NARROW }));
+  });
+
+  it('LG-16: after an answer that may have arrived, "Gửi lại" submits the SAME request again with the same choice, and an ok (the verifier had it) is the ordinary "Đã gửi", one history entry', async () => {
+    for (const answer of ['500', 'connection dropped']) {
+      const p = phone(pinningSdk({ answers: [answer, 'ok'] }));
+      const m = await p.mount();
+      m.dispatch({ type: 'select-document', credentialId: 'b' });
+      m.dispatch({ type: 'select-claim-set', index: 1 });
+      const request = m.state.request;
+      await m.share();
+      assert.equal(m.state.phase, 'consent', answer);
+      assert.equal(m.state.request, request, 'no scan again: the very same resolved request');
+      m.dispatch({ type: 'select-claim-set', index: 0 });
+      assert.equal(m.state.claimSetIndex, 1, 'never another choice after a send that may have arrived (M1)');
+      await m.share();
+      assert.equal(m.state.phase, 'sent', answer);
+      assert.deepEqual(p.sdk.received, [{ credentialId: 'b', claims: NARROW }, { credentialId: 'b', claims: NARROW }], answer);
+      assert.deepEqual(p.entries().map((e) => [e.id, e.status, e.sends]), [['share-1', 'success', 2]], `${answer}: one entry`);
+    }
   });
 
   it('M1: a failure certainly before the send (cancelled prompt, key failure) locks nothing: the same QR reopens as an ordinary consent', async () => {

@@ -1970,6 +1970,8 @@ export const en = {
       STORAGE_ERROR: 'The phone could not open the wallet, so nothing was sent. Try again.',
       submit: {
         NETWORK_ERROR: 'The requester may not have received it. Scan their code again to resend.',
+        NETWORK_NOT_SENT: 'Not sent: the phone has no connection. Nothing was sent. Tap Share when you are online.',
+        NETWORK_NOT_SENT_AGAIN: 'Not sent: the phone has no connection. This send did not go out. Tap Send again when you are online.',
         VERIFIER_ERROR: 'Your answer reached the requester but they did not confirm it. Check their screen; if there is no result, scan their code again to resend.',
         REQUEST_INVALID: 'This request was already answered or can no longer be used. Scan the requester\'s code again.',
         REQUEST_EXPIRED: 'The request expired before it was sent. Scan the requester\'s code again.',
@@ -1978,6 +1980,7 @@ export const en = {
       },
       sentBefore: 'Last time, what you chose may have reached this requester. So that they get nothing else, the wallet only lets you send the same document and the same information again. Tap Send again, or Stop if you do not want to send it.',
       afterDelivered: 'The wallet cannot send anything more. The requester received what you sent but has not given a result. If they still need it, ask them to make a new code and scan it.',
+      afterMaybeSent: 'The wallet cannot send anything more. The requester may have received what you sent; look at their screen. If they have no result and still need it, ask them to make a new code and scan it.',
     },
     actions: {
       tryAgain: 'Try again',

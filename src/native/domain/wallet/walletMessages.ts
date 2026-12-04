@@ -329,11 +329,16 @@ const presentationTitleKeys: Record<PresentationStage, { byCode: Partial<Record<
  * sentence says what to do with the document). Also at resolve: the same QR opened again once its
  * sends are used up (REQUEST_INVALID) is that ending, not "this code is not valid".
  */
-export function presentationFailureView(code: unknown, stage: PresentationStage, o: { delivered?: boolean } = {}): FailureView {
+export function presentationFailureView(code: unknown, stage: PresentationStage, o: { delivered?: boolean; maybeSent?: boolean; notSent?: boolean } = {}): FailureView {
   const base = failureView(code);
+  // The SDK says the answer certainly never left the phone (offline): the consent stays usable, nothing was sent (LG-07).
+  if (o.notSent && base.code === 'NETWORK_ERROR') {
+    return { code: base.code, action: 'retry', titleKey: 'wallet.presentTitles.notSent', sentenceKey: o.delivered ? 'wallet.presentErrors.submit.NETWORK_NOT_SENT_AGAIN' : 'wallet.presentErrors.submit.NETWORK_NOT_SENT', detailKey: null };
+  }
   // Another response answered the request: what this wallet sent was not used, whatever an earlier send did.
   if (o.delivered && base.action !== 'request-again' && base.code !== 'REQUEST_ANSWERED') {
-    return { code: base.code, action: 'scan-again', titleKey: 'wallet.presentTitles.requestClosed', sentenceKey: 'wallet.presentErrors.afterDelivered', detailKey: null };
+    // "The requester received it" only when that is known; after a send with no clear answer it may have.
+    return { code: base.code, action: 'scan-again', titleKey: 'wallet.presentTitles.requestClosed', sentenceKey: o.maybeSent ? 'wallet.presentErrors.afterMaybeSent' : 'wallet.presentErrors.afterDelivered', detailKey: null };
   }
   const titles = presentationTitleKeys[stage];
   const maybeSent = stage === 'submit' && MAYBE_SENT_CODES.has(base.code);

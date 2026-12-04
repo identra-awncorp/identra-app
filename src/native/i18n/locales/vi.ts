@@ -1962,6 +1962,8 @@ export const vi = {
       STORAGE_ERROR: 'Điện thoại chưa mở được ví nên chưa có gì được gửi. Hãy thử lại.',
       submit: {
         NETWORK_ERROR: 'Có thể bên yêu cầu chưa nhận được. Hãy quét lại mã của họ để gửi lại.',
+        NETWORK_NOT_SENT: 'Chưa gửi được: điện thoại đang mất mạng. Chưa có gì được gửi. Bấm Chia sẻ khi có mạng.',
+        NETWORK_NOT_SENT_AGAIN: 'Chưa gửi được: điện thoại đang mất mạng. Lần gửi này chưa đi được. Bấm Gửi lại khi có mạng.',
         VERIFIER_ERROR: 'Câu trả lời đã tới bên yêu cầu nhưng họ không xác nhận đã nhận. Hãy xem màn hình của họ; nếu chưa có kết quả, hãy quét lại mã của họ để gửi lại.',
         REQUEST_INVALID: 'Yêu cầu này đã được trả lời hoặc không còn dùng được. Hãy quét lại mã của bên yêu cầu.',
         REQUEST_EXPIRED: 'Yêu cầu đã hết hạn trước khi gửi. Hãy quét lại mã của bên yêu cầu.',
@@ -1970,6 +1972,7 @@ export const vi = {
       },
       sentBefore: 'Lần trước, thông tin bạn chọn có thể đã tới bên yêu cầu này. Để họ không nhận thêm thông tin nào khác, ví chỉ cho gửi lại đúng giấy tờ và những thông tin đã chọn lúc đó. Bấm Gửi lại, hoặc Dừng nếu không muốn gửi nữa.',
       afterDelivered: 'Ví không gửi thêm được nữa. Bên yêu cầu đã nhận thông tin bạn gửi nhưng chưa đưa ra kết quả kiểm tra. Nếu họ vẫn cần, hãy nhờ họ tạo mã mới rồi quét lại.',
+      afterMaybeSent: 'Ví không gửi thêm được nữa. Bên yêu cầu có thể đã nhận thông tin bạn gửi; hãy xem màn hình của họ. Nếu họ chưa có kết quả và vẫn cần, hãy nhờ họ tạo mã mới rồi quét lại.',
     },
     actions: {
       tryAgain: 'Thử lại',
