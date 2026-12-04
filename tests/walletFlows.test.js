@@ -344,6 +344,7 @@ describe('credential list and detail views', () => {
 });
 
 describe('restore flow', () => {
+  const translate = require('../.tmp-test/src/native/i18n').translate;
   const items = [{ vct: VCT.diploma, issuer: ISS }, { vct: VCT.diploma, issuer: 'https://other.example.vn/i' }];
 
   it('asks for confirmation on a restored phone, then lists what to request again', () => {
@@ -358,6 +359,15 @@ describe('restore flow', () => {
     assert.deepEqual(s, { phase: 'to-request', items, justCleared: true });
     s = restoreReducer(s, { type: 'forgotten', key: JSON.stringify([VCT.diploma, ISS]) });
     assert.equal(s.items.length, 1);
+  });
+
+  it('LG-23: for an issuer with no known link it says plainly to contact the school, and reminds to have the copy on a lost phone revoked', () => {
+    const [known, unknown] = documentsToRequestViews([{ vct: VCT.diploma, issuer: ISS }, { vct: VCT.diploma, issuer: 'https://api-identra.awncorp.vn/issuers/dai-hoc-khac' }], 'vi');
+    assert.deepEqual([known.portalUrl === null, unknown.portalUrl], [false, null], 'the unknown issuer has no link: the plain sentence is what the screen shows there');
+    assert.equal(translate('vi', 'wallet.restore.askIssuer'), 'Hãy liên hệ trường đã cấp để xin mã mới.');
+    assert.equal(translate('vi', 'wallet.restore.revokeOldHint'), 'Nếu điện thoại cũ bị mất, hãy nhờ trường thu hồi bản trên điện thoại đó.');
+    assert.notEqual(translate('en', 'wallet.restore.revokeOldHint'), 'wallet.restore.revokeOldHint');
+    assert.notEqual(translate('en', 'wallet.restore.askIssuer'), translate('vi', 'wallet.restore.askIssuer'));
   });
 
   it('shows a fresh install list, an empty list, and a load failure', () => {

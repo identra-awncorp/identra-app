@@ -63,6 +63,7 @@ export function RestoreWalletScreen({
           </View>
 
           {items.length ? (
+            <>
             <Panel colors={colors} style={styles.listPanel}>
               {items.map((item, index) => (
                 <View key={item.key} style={[styles.item, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
@@ -91,6 +92,8 @@ export function RestoreWalletScreen({
                 </View>
               ))}
             </Panel>
+            <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t('wallet.restore.revokeOldHint')}</Text>
+            </>
           ) : (
             <Text style={[walletStyles.lead, { color: colors.textSecondary }]}>{t('wallet.restore.nothingLead')}</Text>
           )}
