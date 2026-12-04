@@ -11,6 +11,7 @@ const {
   initialRestoreState,
   leaveNeedsConfirmation,
   receiveReducer,
+  recheckStatus,
   restoreReducer,
   runAccept,
   shouldClearPin,
@@ -311,6 +312,15 @@ describe('credential list and detail views', () => {
     assert.equal(displayedValue({ name: 'ngay_sinh', value: '03/02/2001' }, { ...o, hideSensitive: true, revealed: true }), '03/02/2001');
     assert.equal(displayedValue({ name: 'so_hieu_bang', value: 'B-1' }, { ...o, hideSensitive: false, revealed: false }), 'B-1');
     assert.equal(MASKED_VALUE.includes('0'), false);
+  });
+
+  it('LG-10: "Kiểm tra lại" asks the SDK for a fresh status list (never the copy held for 15 minutes), and a thrown error is a failure code', async () => {
+    const calls = [];
+    const api = { credentials: { refreshStatus: async (id, options) => (calls.push([id, options]), { ok: true, status: 'revoked', checks: [], checkedAt: 'x', lastValidAt: null }) } };
+    assert.equal((await recheckStatus(api, 'c1')).status, 'revoked');
+    assert.deepEqual(calls, [['c1', { fresh: true }]]);
+    const throwing = { credentials: { refreshStatus: async () => { throw Object.assign(new Error('x'), { code: 'LOCKED' }); } } };
+    assert.deepEqual(await recheckStatus(throwing, 'c1'), { ok: false, code: 'DEVICE_LOCKED' });
   });
 
   it('runs the detail screen: load, check again, remove, and their failures', () => {

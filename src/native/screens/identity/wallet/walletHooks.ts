@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import type { CredentialsListState } from '../credentials/CredentialsScreen';
-import { detailReducer, initialDetailState, initialRestoreState, restoreReducer, type DetailEvent } from '../../../domain/wallet/walletFlows';
+import { detailReducer, initialDetailState, initialRestoreState, recheckStatus, restoreReducer, type DetailEvent } from '../../../domain/wallet/walletFlows';
 import { failureCodeOfError } from '../../../domain/wallet/walletMessages';
 import { credentialDetailView, credentialListItems } from '../../../domain/wallet/walletViews';
 import { useI18n } from '../../../i18n';
@@ -71,7 +71,7 @@ export function useCredentialDetail(id: string) {
   const refresh = async () => {
     if (!api || state.phase !== 'loaded' || state.refreshing) return;
     safeDispatch({ type: 'refresh' });
-    const result = await api.credentials.refreshStatus(id).catch((error: unknown) => ({ ok: false as const, code: failureCodeOfError(error) }));
+    const result = await recheckStatus(api, id);
     safeDispatch({ type: 'refreshed', result, checkedAt: new Date().toISOString() });
     void reloadList();
   };

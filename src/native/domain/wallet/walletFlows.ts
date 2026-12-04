@@ -242,6 +242,14 @@ export type DetailEvent =
 
 export const initialDetailState: DetailState = { phase: 'loading' };
 
+/**
+ * "Kiểm tra lại": the person asked, so the wallet reads the issuer's status list now, not the copy it may
+ * hold for up to 15 minutes (LG-10). A thrown error reads as a failure code, never escapes.
+ */
+export async function recheckStatus(api: Pick<WalletApi, 'credentials'>, id: string): Promise<Extract<DetailEvent, { type: 'refreshed' }>['result']> {
+  return api.credentials.refreshStatus(id, { fresh: true }).catch((error: unknown) => ({ ok: false as const, code: failureCodeOfError(error) }));
+}
+
 export function detailReducer(state: DetailState, event: DetailEvent): DetailState {
   switch (event.type) {
     case 'loaded':
