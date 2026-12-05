@@ -291,7 +291,8 @@ describe('credential list and detail views', () => {
   it('formats dates per locale and survives bad input', () => {
     const d = new Date(2026, 1, 3, 12);
     assert.equal(formatWalletDate(d, 'vi'), '03/02/2026');
-    assert.equal(formatWalletDate(d, 'en'), '2026-02-03');
+    assert.equal(formatWalletDate(d, 'en'), '3 Feb 2026');
+    assert.equal(formatWalletDate(new Date(2026, 10, 18, 12), 'en'), '18 Nov 2026');
     assert.equal(formatWalletDate(Math.floor(d.getTime() / 1000), 'vi'), '03/02/2026');
     assert.equal(formatWalletDate('not a date', 'vi'), '');
     assert.equal(formatWalletDate(null, 'vi'), '');

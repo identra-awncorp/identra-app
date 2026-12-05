@@ -187,7 +187,7 @@ describe('credential display metadata', () => {
     const vi = displayClaims(DIPLOMA, claims, 'vi');
     assert.deepEqual(vi.map((c) => c.name), ['ho_ten', 'ngay_sinh', 'nganh', 'so_hieu_bang']);
     assert.equal(vi[1].value, '03/02/2001');
-    assert.equal(displayClaims(DIPLOMA, claims, 'en')[1].value, '2001-02-03');
+    assert.equal(displayClaims(DIPLOMA, claims, 'en')[1].value, '3 Feb 2001');
     assert.deepEqual(vi.map((c) => translate('vi', c.labelKey)), ['Họ và tên', 'Ngày sinh', 'Ngành', 'Số hiệu bằng']);
     assert.deepEqual(displayClaims('https://other/vct', claims, 'vi'), []);
   });
@@ -207,6 +207,7 @@ describe('credential display metadata', () => {
 
   it('formats only real calendar dates', () => {
     assert.equal(formatClaimDate('2000-02-29', 'vi'), '29/02/2000');
+    assert.equal(formatClaimDate('2000-12-29', 'en'), '29 Dec 2000');
     for (const bad of ['2001-02-29', '2001-13-01', '01/02/2001', '2001-2-3', '']) assert.equal(formatClaimDate(bad, 'vi'), null, bad);
     // An unparseable date is shown as issued rather than dropped.
     assert.equal(displayClaims(DIPLOMA, { ngay_sinh: '03/02/2001' }, 'vi')[0].value, '03/02/2001');

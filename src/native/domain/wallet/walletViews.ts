@@ -4,7 +4,7 @@ import type { Check } from '@identra/sdk-core';
 
 import type { I18nKey } from '../../i18n';
 import type { CredentialStatus } from '../../types';
-import { credentialStatusFromVault, displayClaims, documentNameKeys, documentTypeOf, issuerDisplayName, type DisplayClaim } from './credentialPresentation';
+import { credentialStatusFromVault, displayClaims, formatEnglishDate, documentNameKeys, documentTypeOf, issuerDisplayName, type DisplayClaim } from './credentialPresentation';
 import type { WalletCredentialSummary } from './walletContainer';
 import { failedCheckKey } from './walletMessages';
 
@@ -155,15 +155,15 @@ export function issuerPortalUrl(issuerUri: string, locale: Locale): string | nul
   return knownIssuers[issuerUri]?.portalUrl[locale] ?? null;
 }
 
-/** Local calendar date: DD/MM/YYYY (vi), YYYY-MM-DD (en). '' for an invalid date. */
+/** Local calendar date: DD/MM/YYYY (vi), D Mon YYYY (en, "18 Nov 2026"). '' for an invalid date. */
 export function formatWalletDate(value: string | number | Date | null | undefined, locale: Locale): string {
   if (value === null || value === undefined) return '';
   const date = value instanceof Date ? value : new Date(typeof value === 'number' ? value * 1000 : value);
   if (Number.isNaN(date.getTime())) return '';
+  if (locale !== 'vi') return formatEnglishDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
   const dd = String(date.getDate()).padStart(2, '0');
   const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const yyyy = String(date.getFullYear());
-  return locale === 'vi' ? `${dd}/${mm}/${yyyy}` : `${yyyy}-${mm}-${dd}`;
+  return `${dd}/${mm}/${date.getFullYear()}`;
 }
 
 export interface OfferView {

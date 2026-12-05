@@ -32,16 +32,23 @@ export const diplomaClaimLabelKeys: Record<DiplomaClaim, I18nKey> = {
   so_hieu_bang: 'wallet.claims.so_hieu_bang',
 };
 
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/** English day-month-year, "18 Nov 2026": a written month, so it never reads as day/month swapped. Month is 1-12. Not Intl: Hermes' may be absent. */
+export function formatEnglishDate(year: number, month: number, day: number): string {
+  return `${day} ${EN_MONTHS[month - 1]} ${year}`;
+}
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** `YYYY-MM-DD` → `DD/MM/YYYY` (vi) or unchanged ISO (en); null when not a real calendar date. */
+/** `YYYY-MM-DD` → `DD/MM/YYYY` (vi) or `D Mon YYYY` (en); null when not a real calendar date. */
 export function formatClaimDate(value: string, locale: 'vi' | 'en'): string | null {
   const match = ISO_DATE.exec(value);
   if (!match) return null;
   const [, y, m, d] = match;
   const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
   if (date.getUTCFullYear() !== Number(y) || date.getUTCMonth() !== Number(m) - 1 || date.getUTCDate() !== Number(d)) return null;
-  return locale === 'vi' ? `${d}/${m}/${y}` : value;
+  return locale === 'vi' ? `${d}/${m}/${y}` : formatEnglishDate(Number(y), Number(m), Number(d));
 }
 
 export interface DisplayClaim {
