@@ -145,8 +145,12 @@ export function CredentialDetailScreen({
               </Pressable>
               <WaitingNote colors={colors} active={state.refreshing && view.trustPath === 'did'} message={t('wallet.detail.waitingCertNet')} />
             </Panel>
-            {view.status === 'revoked' || view.status === 'suspended' ? (
-              view.portalUrl ? <TextAction colors={colors} label={t('wallet.detail.contactIssuer')} onPress={() => onOpenPortal(view.portalUrl!)} /> : null
+            {view.status === 'revoked' || view.status === 'suspended' || view.status === 'invalid' ? (
+              view.portalUrl ? (
+                <TextAction colors={colors} label={t('wallet.detail.contactIssuer')} onPress={() => onOpenPortal(view.portalUrl!)} />
+              ) : (
+                <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t('wallet.detail.askIssuer')}</Text>
+              )
             ) : null}
           </View>
 
