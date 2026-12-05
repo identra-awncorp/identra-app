@@ -210,6 +210,8 @@ export type PresentationStage = 'resolve' | 'submit';
  * Keyed by every code like the tables above, so a new SDK code does not compile until it is worded.
  */
 const REQUEST_BAD: I18nKey = 'wallet.presentErrors.requestBad';
+// The code itself looks forged or is not the requester's: say not to share through it (UX-037).
+const REQUEST_SUSPECT: I18nKey = 'wallet.presentErrors.requestSuspect';
 const OTHER: I18nKey = 'wallet.presentErrors.other';
 export const presentationSentenceKeys: Record<FailureCode, I18nKey> = {
   MALFORMED: REQUEST_BAD,
@@ -217,13 +219,13 @@ export const presentationSentenceKeys: Record<FailureCode, I18nKey> = {
   TOO_LARGE: REQUEST_BAD,
   ALG_NOT_ALLOWED: REQUEST_BAD,
   CERT_CHAIN_MALFORMED: REQUEST_BAD,
-  CERT_CHAIN_UNTRUSTED: REQUEST_BAD,
+  CERT_CHAIN_UNTRUSTED: REQUEST_SUSPECT,
   CERT_NOT_YET_VALID: REQUEST_BAD,
   CERT_EXPIRED: REQUEST_BAD,
   CERT_CONSTRAINT_INVALID: REQUEST_BAD,
   CERT_KEY_NOT_ALLOWED: REQUEST_BAD,
-  SIGNATURE_INVALID: REQUEST_BAD,
-  CLIENT_ID_MISMATCH: REQUEST_BAD,
+  SIGNATURE_INVALID: REQUEST_SUSPECT,
+  CLIENT_ID_MISMATCH: REQUEST_SUSPECT,
   NONCE_MISMATCH: REQUEST_BAD,
   AUD_MISMATCH: REQUEST_BAD,
   REQUEST_INVALID: REQUEST_BAD,

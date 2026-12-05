@@ -121,10 +121,18 @@ describe('wallet code → sentence tables', () => {
       for (const locale of ['vi', 'en']) assert.notEqual(translate(locale, key), key, `${locale}: ${key} is missing`);
     }
     // A bad request is about the requester's code: never "the issuer's signature", never "altered".
-    for (const code of ['SIGNATURE_INVALID', 'CERT_CHAIN_UNTRUSTED', 'CERT_EXPIRED', 'CLIENT_ID_MISMATCH', 'ALG_NOT_ALLOWED', 'REQUEST_INVALID']) {
+    for (const code of ['CERT_EXPIRED', 'ALG_NOT_ALLOWED', 'REQUEST_INVALID']) {
       const view = presentationFailureView(code, 'resolve');
       assert.equal(vi(view.sentenceKey), 'Mã của bên yêu cầu không hợp lệ. Giấy tờ của bạn không bị ảnh hưởng và chưa có gì được gửi.', code);
       assert.equal(vi(view.titleKey), 'Mã này không dùng được', code);
+    }
+    // A code that may be forged says not to share through it (UX-037), and differs from the plain "bad code" text.
+    for (const code of ['SIGNATURE_INVALID', 'CERT_CHAIN_UNTRUSTED', 'CLIENT_ID_MISMATCH']) {
+      const view = presentationFailureView(code, 'resolve');
+      assert.equal(vi(view.sentenceKey), 'Không xác nhận được đây là mã của bên yêu cầu. Đừng chia sẻ giấy tờ qua mã này. Chưa có gì được gửi.', code);
+      assert.equal(translate('en', view.sentenceKey), 'We could not confirm this code is from the requester. Do not share documents through it. Nothing has been sent.', code);
+      assert.equal(vi(view.titleKey), 'Mã này không dùng được', code);
+      assert.notEqual(view.action, 'retry', `${code}: the button stays "scan their code again"`);
     }
     for (const code of Object.keys(presentationSentenceKeys)) {
       for (const stage of ['resolve', 'submit']) {

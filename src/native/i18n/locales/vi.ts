@@ -1942,6 +1942,7 @@ export const vi = {
     },
     presentErrors: {
       requestBad: 'Mã của bên yêu cầu không hợp lệ. Giấy tờ của bạn không bị ảnh hưởng và chưa có gì được gửi.',
+      requestSuspect: 'Không xác nhận được đây là mã của bên yêu cầu. Đừng chia sẻ giấy tờ qua mã này. Chưa có gì được gửi.',
       other: 'Ví chưa chia sẻ được giấy tờ này. Chưa có gì được gửi.',
       URL_NOT_ALLOWED: 'Mã của bên yêu cầu dẫn tới một địa chỉ không an toàn nên ví không mở. Chưa có gì được gửi.',
       REQUEST_EXPIRED: 'Yêu cầu này đã được trả lời hoặc đã hết hạn. Chưa có gì mới được gửi.',

@@ -1950,6 +1950,7 @@ export const en = {
     },
     presentErrors: {
       requestBad: 'The requester\'s code is not valid. Your documents are not affected and nothing was sent.',
+      requestSuspect: 'We could not confirm this code is from the requester. Do not share documents through it. Nothing has been sent.',
       other: 'The wallet could not share this document. Nothing was sent.',
       URL_NOT_ALLOWED: 'The requester\'s code points to an unsafe address, so the wallet did not open it. Nothing was sent.',
       REQUEST_EXPIRED: 'This request was already answered or has expired. Nothing new was sent.',
