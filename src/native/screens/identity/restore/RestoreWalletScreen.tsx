@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   whyText: { flex: 1, fontSize: 14, lineHeight: 21 },
   listPanel: { paddingVertical: 0 },
   item: { paddingBottom: spacing.sm },
-  itemActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingLeft: 56 },
+  itemActions: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.xs, alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingLeft: 56 },
   link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   flex: { flex: 1, gap: 2 },
   danger: { minHeight: 48, borderWidth: 1.5, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
