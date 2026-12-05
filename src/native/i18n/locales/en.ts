@@ -2094,6 +2094,7 @@ export const en = {
       checking: 'Checking…',
       checkAgain: 'Check again',
       contactIssuer: 'Contact the issuer',
+      askIssuer: 'Ask the school that issued this document.',
       fieldsSection: 'What the document says',
       showValues: 'Show',
       hideValues: 'Hide',

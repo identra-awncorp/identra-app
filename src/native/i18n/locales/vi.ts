@@ -2086,6 +2086,7 @@ export const vi = {
       checking: 'Đang kiểm tra…',
       checkAgain: 'Kiểm tra lại',
       contactIssuer: 'Liên hệ nơi cấp',
+      askIssuer: 'Hãy hỏi trường đã cấp giấy tờ này.',
       fieldsSection: 'Thông tin trên giấy tờ',
       showValues: 'Hiện',
       hideValues: 'Ẩn',
