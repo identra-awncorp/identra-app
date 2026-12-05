@@ -41,7 +41,7 @@ export const vi = {
       brandAccessibility: 'Identra',
     },
     bottomNav: {
-      chat: 'Chat',
+      chat: 'Trò chuyện',
       feed: 'News Feed',
       scan: 'Scan QR',
       payment: 'Payment',
@@ -79,7 +79,7 @@ export const vi = {
         en: 'English',
       },
       chat: {
-        title: 'Cài đặt Chat',
+        title: 'Cài đặt trò chuyện',
         description: 'Quyền riêng tư, thông báo, media và an toàn cho trò chuyện.',
         manageSection: 'Hộp thư và công cụ',
         privacySection: 'Quyền riêng tư',
@@ -89,8 +89,8 @@ export const vi = {
         messageRequestsDescription: 'Đưa tin nhắn từ người lạ vào mục đang chờ.',
         archivedChatsTitle: 'Kho lưu trữ',
         archivedChatsDescription: 'Giữ cuộc trò chuyện đã lưu trữ khỏi danh sách chính.',
-        aiChatTitle: 'Chat với AI',
-        aiChatDescription: 'Hiển thị điểm vào trợ lý AI trong Chat.',
+        aiChatTitle: 'Trò chuyện với AI',
+        aiChatDescription: 'Hiển thị điểm vào trợ lý AI trong phần trò chuyện.',
         activeStatusTitle: 'Trạng thái hoạt động',
         activeStatusDescription: 'Cho phép liên hệ biết khi bạn đang hoạt động.',
         chatBubblesTitle: 'Bong bóng chat',
@@ -334,7 +334,7 @@ export const vi = {
       people: 'Không tìm thấy người phù hợp.',
       apps: 'Không tìm thấy mini app phù hợp.',
       conversationsTitle: 'Chưa có trò chuyện',
-      conversationsDescription: 'Bắt đầu kết nối SSI hoặc tạo cuộc trò chuyện mới để trao đổi an toàn.',
+      conversationsDescription: 'Bắt đầu kết nối với người khác hoặc tạo cuộc trò chuyện mới để trao đổi an toàn.',
     },
     accessibility: {
       openConnection: 'Mở kết nối {{name}}',
@@ -415,7 +415,7 @@ export const vi = {
       connection: {
         accent: 'Kết nối',
         title: ' bảo mật,\nmã hóa đầu cuối',
-        description: 'Thiết lập kết nối SSI an toàn và trao đổi dữ liệu riêng tư bằng cơ chế mã hóa đầu cuối, giúp chỉ bên được cấp quyền mới có thể xem thông tin.',
+        description: 'Thiết lập kết nối an toàn và trao đổi dữ liệu riêng tư bằng cơ chế mã hóa đầu cuối, giúp chỉ bên được cấp quyền mới có thể xem thông tin.',
       },
       identity: {
         accent: 'Trao đổi',
@@ -461,7 +461,7 @@ export const vi = {
       copied: 'Đã sao chép',
       cancelButton: 'Hủy bỏ',
       saveAccount: 'Lưu tài khoản',
-      verifiedSSI: 'Đã xác minh SSI',
+      verifiedSSI: 'Đã xác minh danh tính',
       idPayActivated: 'IDPay đã kích hoạt',
       verified: 'Đã xác minh',
       viewCredential: 'Xem giấy tờ',
@@ -689,7 +689,7 @@ export const vi = {
     pending: 'Đang chờ',
     failed: 'Thất bại',
     connectionInvitationTitle: 'Lời mời kết nối',
-    connectionInvitationPartner: 'Kết nối SSI',
+    connectionInvitationPartner: 'Kết nối ví',
     profileUpdateTitle: 'Cập nhật hồ sơ',
     profileUpdateDescription: 'Thông tin cá nhân trong ví đã được cập nhật.',
     systemPartner: 'Hệ thống Identra',
@@ -801,7 +801,7 @@ export const vi = {
   scan: {
     pendingDescription: 'Tính năng này sẽ được hoàn thiện trong phiên bản tiếp theo.',
     openMenu: 'Mở menu',
-    openChat: 'Mở Chat',
+    openChat: 'Mở trò chuyện',
     title: 'Quét mã QR',
     subtitle: 'Quét mã QR để xác minh và chia sẻ thông tin',
     permissionTitle: 'Cho phép truy cập camera',
@@ -853,7 +853,7 @@ export const vi = {
   identity: {
     wallet: {
       openMenu: 'Mở menu',
-      openChat: 'Mở Chat',
+      openChat: 'Mở trò chuyện',
       openNotifications: 'Mở thông báo',
       title: 'Ví của tôi',
       quickActions: {
@@ -950,13 +950,13 @@ export const vi = {
         cancelDescription: 'Mã QR hiện tại sẽ không còn được sử dụng.',
         keepUsing: 'Tiếp tục sử dụng',
         connectionTitle: 'Lời mời kết nối',
-        connectionSubtitle: 'Chia sẻ mã QR để thực hiện kết nối SSI',
+        connectionSubtitle: 'Chia sẻ mã QR để thực hiện kết nối',
         connectionShareAlertTitle: 'Chia sẻ lời mời',
-        connectionShareAlertDescription: 'Mã QR lời mời kết nối SSI đã sẵn sàng để chia sẻ.',
+        connectionShareAlertDescription: 'Mã QR lời mời kết nối đã sẵn sàng để chia sẻ.',
         connectionSafetyAlertTitle: 'Kết nối an toàn',
         connectionSafetyAlertDescription: 'Chỉ chia sẻ lời mời kết nối với người và tổ chức bạn tin tưởng.',
         connectionSafetyTitle: 'Chỉ kết nối với người bạn tin tưởng',
-        connectionSafetyText: 'Người nhận có thể quét mã QR để thiết lập kết nối SSI với ví của bạn.',
+        connectionSafetyText: 'Người nhận có thể quét mã QR để thiết lập kết nối với ví của bạn.',
         connectionCancelLabel: 'Hủy lời mời kết nối',
         connectionCancelTitle: 'Hủy lời mời kết nối?',
         connectionCancelPrompt: 'Bạn có muốn hủy mã QR lời mời kết nối không?',
@@ -968,7 +968,7 @@ export const vi = {
   settings: {
     main: {
       openMenu: 'Mở menu',
-      openChat: 'Mở Chat',
+      openChat: 'Mở trò chuyện',
       title: 'Cài đặt',
       subtitle: 'Quản lý tài khoản và tùy chọn của bạn',
       backupTitle: 'Sao lưu',
