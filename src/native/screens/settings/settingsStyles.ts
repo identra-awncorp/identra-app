@@ -104,8 +104,6 @@ export const settingsStyles = StyleSheet.create({
   backupIcon: { width: 62, height: 62, borderRadius: radius.lg - 1, alignItems: 'center', justifyContent: 'center' },
   backupTitle: { fontSize: 17, fontWeight: typography.weight.extraBold },
   backupDescription: { fontSize: 11, lineHeight: 16, marginTop: 3 },
-  backupStatus: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs + 1, borderRadius: radius.round, backgroundColor: palette.green[100], paddingHorizontal: spacing.sm - 1, paddingVertical: spacing.xs - 1 },
-  backupStatusText: { fontSize: 9.5, fontWeight: typography.weight.semibold },
   settingsSectionTitle: { fontSize: typography.size.sm, lineHeight: typography.lineHeight.sm, fontWeight: typography.weight.extraBold, marginTop: spacing.xxs, marginHorizontal: 1 },
   settingsList: { paddingVertical: 0, elevation: 1, shadowOpacity: 0.035, shadowRadius: 8 },
   settingsRow: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: spacing.md },

@@ -17,6 +17,7 @@ import { FailureNotice, TextAction } from './wallet/WalletParts';
 import { issuerText } from '../../domain/wallet/walletViews';
 import { MainTopHeader } from '../../components/MainTopHeader';
 import { useI18n } from '../../i18n';
+import { SHOW_DESIGN_SAMPLES } from '../../platform/designSamples';
 import {
   Card,
   CredentialIcon,
@@ -63,9 +64,10 @@ export function WalletScreen({
   const held = walletState.phase === 'ready' ? walletState.items : [];
   const restoreNeeded = walletState.phase === 'ready' && (walletState.restoreNeeded || walletState.toRequestCount > 0);
   const featured = held.find((item) => item.status === 'verified') ?? held[0];
-  const visibleCredentials = held.slice(0, 3);
+  // The featured one is the big card already: the list holds the others.
+  const visibleCredentials = held.filter((item) => item !== featured).slice(0, 3);
   const quickActions = [
-    { id: 'profile', label: t('identity.wallet.quickActions.profile'), icon: ContactRound, action: onOpenProfile },
+    ...(SHOW_DESIGN_SAMPLES ? [{ id: 'profile', label: t('identity.wallet.quickActions.profile'), icon: ContactRound, action: onOpenProfile }] : []),
     { id: 'security', label: t('identity.wallet.quickActions.security'), icon: LockKeyhole, action: onOpenSecurity },
     { id: 'history', label: t('identity.wallet.quickActions.activity'), icon: History, action: onOpenActivity },
     { id: 'share', label: t('identity.wallet.quickActions.share'), icon: Share2, action: onOpenShare },
@@ -217,7 +219,7 @@ export function WalletScreen({
             </Pressable>
           ))}
         </Card>
-      ) : walletState.phase !== 'ready' || walletState.restoreNeeded ? null : (
+      ) : held.length > 0 || walletState.phase !== 'ready' || walletState.restoreNeeded ? null : (
         <Card colors={colors} style={[styles.walletEmpty, styles.subtleCardShadow]}>
           <Text style={[styles.walletEmptyTitle, { color: colors.text }]}>{t('identity.wallet.emptyTitle')}</Text>
           <Text style={[styles.walletEmptyText, { color: colors.textSecondary }]}>

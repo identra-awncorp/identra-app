@@ -1,6 +1,5 @@
 import {
   Bell,
-  CheckCircle2,
   CircleHelp,
   CloudUpload,
   Database,
@@ -16,6 +15,7 @@ import { Alert, Pressable, Text, View } from 'react-native';
 import { AppBrandLogo } from '../../components/AppLogo';
 import { Card, ListChevron, ScreenScroll } from '../../components/AppUiPrimitives';
 import { useI18n } from '../../i18n';
+import { SHOW_DESIGN_SAMPLES } from '../../platform/designSamples';
 import type { AppColors } from '../../theme';
 import { settingsStyles as styles } from './settingsStyles';
 import { SettingsLink } from './components/SettingsLink';
@@ -93,10 +93,6 @@ export function SettingsScreen({
         <View style={{ flex: 1 }}>
           <Text style={[styles.backupTitle, { color: colors.text }]}>{t('settings.main.backupTitle')}</Text>
           <Text style={[styles.backupDescription, { color: colors.textSecondary }]}>{t('settings.main.backupDescription')}</Text>
-          <View style={styles.backupStatus}>
-            <CheckCircle2 color={colors.success} size={14} fill={colors.success} />
-            <Text style={[styles.backupStatusText, { color: colors.success }]}>{t('settings.main.backupStatus')}</Text>
-          </View>
         </View>
         <ListChevron colors={colors} />
       </Pressable>
@@ -105,7 +101,7 @@ export function SettingsScreen({
       <Card colors={colors} style={styles.settingsList}>
         <SettingsLink colors={colors} icon={Eye} title={t('settings.main.links.displayTitle')} description={t('settings.main.links.displayDescription')} onPress={onOpenDisplay} />
         <SettingsLink colors={colors} icon={ShieldCheck} title={t('settings.main.links.securityTitle')} description={t('settings.main.links.securityDescription')} onPress={onOpenSecurity} divider />
-        <SettingsLink colors={colors} icon={Settings2} title={t('settings.main.links.governanceTitle')} description={t('settings.main.links.governanceDescription')} onPress={onOpenGovernance} divider />
+        {SHOW_DESIGN_SAMPLES ? <SettingsLink colors={colors} icon={Settings2} title={t('settings.main.links.governanceTitle')} description={t('settings.main.links.governanceDescription')} onPress={onOpenGovernance} divider /> : null}
         <SettingsLink colors={colors} icon={Bell} title={t('settings.main.links.notificationsTitle')} description={t('settings.main.links.notificationsDescription')} onPress={onOpenNotifications} divider />
       </Card>
 

@@ -21,10 +21,6 @@ export function AboutScreen({ colors, onBack }: { colors: AppColors; onBack: () 
           <Text style={[styles.aboutValue, { color: colors.text }]}>1.0.0</Text>
         </View>
         <View style={[styles.aboutRow, { borderTopWidth: 1, borderTopColor: colors.border }]}>
-          <Text style={[styles.aboutLabel, { color: colors.textSecondary }]}>{t('settings.about.platform')}</Text>
-          <Text style={[styles.aboutValue, { color: colors.text }]}>Expo / React Native</Text>
-        </View>
-        <View style={[styles.aboutRow, { borderTopWidth: 1, borderTopColor: colors.border }]}>
           <Text style={[styles.aboutLabel, { color: colors.textSecondary }]}>{t('settings.about.support')}</Text>
           <Text style={[styles.aboutValue, { color: colors.text }]}>{t('settings.about.supportedPlatforms')}</Text>
         </View>
