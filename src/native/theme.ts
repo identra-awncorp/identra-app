@@ -1,4 +1,5 @@
 import { Platform, StyleSheet } from 'react-native';
+import { darkDangerText, darkPrimaryButton, lightStatusText } from './statusColors';
 
 export const palette = {
   white: '#FFFFFF',
@@ -65,10 +66,16 @@ export type ThemeColorScheme = {
   primary: string;
   primaryDark: string;
   primaryHover: string;
+  /** Fill of the main button (white text on it must stay >= 4.5:1). */
+  primaryButton: string;
   secondary: string;
   success: string;
   warning: string;
   danger: string;
+  /** Status label text (the tones above are for dots, icons and tints). */
+  successText: string;
+  warningText: string;
+  dangerText: string;
   purple: string;
   gradientStart: string;
   gradientEnd: string;
@@ -86,10 +93,14 @@ export const lightColors: ThemeColorScheme = {
   primary: palette.blue[500],
   primaryDark: palette.blue[700],
   primaryHover: palette.blue[600],
+  primaryButton: palette.blue[700],
   secondary: palette.blue[300],
   success: palette.green[600],
   warning: palette.orange[500],
   danger: palette.red[500],
+  successText: lightStatusText.success,
+  warningText: lightStatusText.warning,
+  dangerText: lightStatusText.danger,
   purple: palette.purple[500],
   gradientStart: palette.blue[500],
   gradientEnd: palette.blue[400],
@@ -107,10 +118,14 @@ export const darkColors: ThemeColorScheme = {
   primary: '#7C8CFF',
   primaryDark: '#6B7BFF',
   primaryHover: '#6B7BFF',
+  primaryButton: darkPrimaryButton,
   secondary: palette.blue[300],
   success: palette.green[500],
   warning: palette.orange[400],
   danger: palette.red[400],
+  successText: palette.green[500],
+  warningText: palette.orange[400],
+  dangerText: darkDangerText,
   purple: palette.purple[400],
   gradientStart: palette.blue[500],
   gradientEnd: '#3B82F6',

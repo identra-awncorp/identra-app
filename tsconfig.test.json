@@ -27,6 +27,7 @@
     "src/native/screens/settings/activity/activityLogLogic.ts",
     "src/native/screens/news-feed/search/newsFeedSearchLogic.ts",
     "src/native/platform/runtimeGlobals.ts",
+    "src/native/statusColors.ts",
     "src/native/data/wallet/**/*.ts",
     "src/native/domain/wallet/walletContainer.ts",
     "src/native/domain/wallet/credentialPresentation.ts",

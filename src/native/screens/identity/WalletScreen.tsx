@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   quickSlot: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   quickButton: { flex: 1, minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: spacing.sm - 1 },
   quickIcon: { width: 36, height: 36, borderRadius: radius.md - 1, backgroundColor: '#F0F2FF', alignItems: 'center', justifyContent: 'center' },
-  quickText: { fontSize: 11, lineHeight: 14, fontWeight: typography.weight.medium, textAlign: 'center' },
+  quickText: { fontSize: 12, lineHeight: 15, fontWeight: typography.weight.medium, textAlign: 'center' },
   quickDivider: { width: border.thin, height: 62 },
   sectionHeading: { minHeight: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xxs },
   sectionTitle: { fontSize: 17, fontWeight: typography.weight.extraBold, letterSpacing: -0.3 },

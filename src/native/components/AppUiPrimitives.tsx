@@ -28,6 +28,7 @@ import {
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../i18n';
+import { STATUS_TINT_ALPHA } from '../statusColors';
 import type { AppColors } from '../theme';
 import { border, componentSize, iconSize, layout, palette, radius, shadows, spacing, touchTarget, typography } from '../theme';
 import type { CredentialIconName, CredentialStatus } from '../types';
@@ -251,8 +252,18 @@ const statusStyle: Record<CredentialStatus, { color: string; background: string;
 export function StatusPill({ status, compact = false, colors }: { status: CredentialStatus; compact?: boolean; colors?: AppColors }) {
   const { t } = useI18n();
   const base = statusStyle[status];
-  const tone = colors ? { verified: colors.success, revoked: colors.danger, expired: colors.danger, invalid: colors.danger, pending: colors.warning, suspended: colors.warning, unknown: colors.warning }[status] : null;
-  const config = tone ? { ...base, color: tone, background: `${tone}26` } : base;
+  const tones = colors && {
+    verified: [colors.success, colors.successText],
+    revoked: [colors.danger, colors.dangerText],
+    expired: [colors.danger, colors.dangerText],
+    invalid: [colors.danger, colors.dangerText],
+    pending: [colors.warning, colors.warningText],
+    suspended: [colors.warning, colors.warningText],
+    unknown: [colors.warning, colors.warningText],
+  }[status];
+  // Dot, icon and tint keep the tone; only the words use the darker text colour (4.5:1 on the tint).
+  const config = tones ? { ...base, color: tones[0], background: `${tones[0]}${STATUS_TINT_ALPHA}` } : base;
+  const textColor = tones ? tones[1] : base.color;
   const Icon = config.icon;
   return (
     <View style={[styles.statusPill, { backgroundColor: config.background }, compact && styles.statusCompact]}>
@@ -263,7 +274,7 @@ export function StatusPill({ status, compact = false, colors }: { status: Creden
       ) : (
         <Icon color={config.color} size={14} strokeWidth={2.5} />
       )}
-      <Text style={[styles.statusText, { color: config.color }, compact && styles.statusTextCompact]}>{t(`common.status.${status}`)}</Text>
+      <Text style={[styles.statusText, { color: textColor }, compact && styles.statusTextCompact]}>{t(`common.status.${status}`)}</Text>
     </View>
   );
 }
@@ -301,7 +312,7 @@ export function PrimaryButton({
         styles.primaryButton,
         secondary
           ? { backgroundColor: colors.surface, borderColor: colors.primaryDark, borderWidth: border.thin }
-          : { backgroundColor: colors.primaryDark },
+          : { backgroundColor: colors.primaryButton },
         { opacity: disabled ? 0.45 : pressed || loading ? 0.75 : 1 },
         style,
       ]}
@@ -379,7 +390,7 @@ const styles = StyleSheet.create({
   statusCompact: { minHeight: 22, paddingHorizontal: spacing.none, backgroundColor: 'transparent' },
   statusCompactIcon: { width: 14, height: 14, borderRadius: radius.sm - 1, alignItems: 'center', justifyContent: 'center' },
   statusText: { fontSize: typography.size.xs, fontWeight: typography.weight.bold },
-  statusTextCompact: { fontSize: 11, fontWeight: typography.weight.semibold },
+  statusTextCompact: { fontSize: 12, fontWeight: typography.weight.semibold },
   primaryButton: {
     minHeight: componentSize.buttonHeight + 2,
     borderRadius: radius.md + 2,
