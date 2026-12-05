@@ -184,7 +184,7 @@ describe('sharing: the status is read again when the consent opens (LG-11)', () 
       const box = { state: presentReducer(resolved(request()), { type: 'statuses', statuses: { c1: 'verified' } }) };
       await recheckOfferedStatuses({ credentials: { refreshStatus: async () => ({ ok: true, status: fresh }) } }, box.state.request, session(box));
       assert.equal(shareBlock(box.state), block);
-      assert.match(t(`wallet.present.${block}Block`), /bên yêu cầu sẽ không chấp nhận/);
+      assert.match(t(`wallet.present.${block}Block`), /bên kiểm tra sẽ không chấp nhận/);
       assert.equal(presentReducer(box.state, { type: 'submit' }), box.state, 'nothing is signed for it');
     }
   });
@@ -290,7 +290,7 @@ describe('sharing: the activity record', () => {
     const text = JSON.stringify(entry);
     for (const value of Object.values(CLAIMS)) assert.equal(text.includes(value), false, value);
     const unnamed = presentationActivityEntry({ id: 'x', now: new Date(NOW), verifierName: null, credentialId: 'c1', documentNameKey: 'wallet.documentTypes.diploma', claims: ['ho_ten'], outcome: 'failed', t });
-    assert.deepEqual([unnamed.partner, unnamed.status, unnamed.title], ['Bên chưa được xác nhận', 'failed', 'Chia sẻ Bằng tốt nghiệp không thành công']);
+    assert.deepEqual([unnamed.partner, unnamed.status, unnamed.title], ['Bên kiểm tra chưa được công nhận', 'failed', 'Chia sẻ Bằng tốt nghiệp không thành công']);
     const maybe = presentationActivityEntry({ id: 'y', now: new Date(NOW), verifierName: null, credentialId: 'c1', documentNameKey: 'wallet.documentTypes.diploma', claims: ['ho_ten'], outcome: 'uncertain', t });
     assert.deepEqual([maybe.status, maybe.title], ['uncertain', 'Có thể đã gửi Bằng tốt nghiệp']);
     // Only plain field names are kept as names; anything value-like is dropped from the record.
@@ -578,7 +578,7 @@ describe('sharing: the screen\'s actions (what is really submitted)', () => {
     assert.equal(await locked.actions.share(), null);
     const st = locked.box.state;
     assert.deepEqual([st.phase, st.delivered, st.sends], ['consent', true, 1]);
-    assert.equal(t(st.failure.sentenceKey), 'Chưa gửi được: điện thoại đang mất mạng. Lần gửi này chưa đi được. Bấm Gửi lại khi có mạng.');
+    assert.equal(t(st.failure.sentenceKey), 'Chưa gửi được: điện thoại đang mất mạng. Lần gửi này chưa đi được. Bấm Chia sẻ lại khi có mạng.');
     // Only NETWORK_ERROR can be "not sent".
     assert.equal(presentReducer(presentReducer(resolved(request()), { type: 'submit' }), { type: 'submitted', result: { ok: false, code: 'VERIFIER_ERROR', notSent: true } }).phase, 'consent', 'a VERIFIER_ERROR is the locked consent as any maybe-sent answer');
     for (const locale of ['vi', 'en']) for (const k of ['NETWORK_NOT_SENT', 'NETWORK_NOT_SENT_AGAIN']) assert.notEqual(translate(locale, `wallet.presentErrors.submit.${k}`), `wallet.presentErrors.submit.${k}`);
@@ -928,7 +928,7 @@ describe('sharing: a delivered request stays locked across remounts and restarts
     assert.deepEqual([closed.state.phase, closed.state.delivered], ['failed', true]);
     // The locked screen after the sends are used up must not claim the requester received what may not have arrived (LG-07 c).
     assert.equal(closed.state.failure.sentenceKey, 'wallet.presentErrors.afterMaybeSent');
-    for (const [locale, claim, hedge] of [['vi', /Bên yêu cầu đã nhận/, /có thể đã nhận/], ['en', /The requester received what you sent/, /may have received/]]) {
+    for (const [locale, claim, hedge] of [['vi', /Bên kiểm tra đã nhận/, /có thể đã nhận/], ['en', /The requester received what you sent/, /may have received/]]) {
       const text = translate(locale, closed.state.failure.sentenceKey);
       assert.deepEqual([claim.test(text), hedge.test(text)], [false, true], `${locale}: "${text}"`);
     }

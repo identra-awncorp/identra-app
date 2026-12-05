@@ -32,7 +32,7 @@ describe('the CertNet name of a DID-path issuer: what the screens show', () => {
     const view = credentialDetailView(details({ issuerDisplayName: NAME }), 'vi');
     const lines = issuerLines(view, t);
     assert.deepEqual(kinds(lines), ['name', 'note', 'issuer']);
-    assert.deepEqual(lines.map((l) => l.text), [NAME, 'Tên do bên công nhận ghi trên CertNet', `Mã nơi cấp ${ID}`]);
+    assert.deepEqual(lines.map((l) => l.text), [NAME, 'Tên do bên công nhận ghi trên CertNet', `Mã định danh nơi cấp ${ID}`]);
     assert.equal(view.issuerDid, DID, 'the complete DID stays in the view');
   });
 
@@ -42,7 +42,7 @@ describe('the CertNet name of a DID-path issuer: what the screens show', () => {
     for (const name of [LONG, UNBROKEN]) {
       assert.equal([...name].length, 120);
       const lines = issuerLines(credentialDetailView(details({ issuerDid: `did:certnet:mainnet:${longId}`, issuerDisplayName: name }), 'vi'), t);
-      assert.deepEqual(lines.map((l) => l.text), [name, 'Tên do bên công nhận ghi trên CertNet', `Mã nơi cấp ${longId}`]);
+      assert.deepEqual(lines.map((l) => l.text), [name, 'Tên do bên công nhận ghi trên CertNet', `Mã định danh nơi cấp ${longId}`]);
     }
   });
 
@@ -50,10 +50,10 @@ describe('the CertNet name of a DID-path issuer: what the screens show', () => {
     for (const value of [null, undefined, '', '   ', 42, {}]) {
       const view = credentialDetailView(details({ issuerDisplayName: value }), 'vi');
       assert.equal(view.issuerDisplayName, null, JSON.stringify(value));
-      assert.deepEqual(issuerLines(view, t), [{ kind: 'issuer', text: `Mã nơi cấp ${ID}` }]);
+      assert.deepEqual(issuerLines(view, t), [{ kind: 'issuer', text: `Mã định danh nơi cấp ${ID}` }]);
     }
     // A summary of the list never carries one (the list asks CertNet nothing).
-    assert.deepEqual(issuerLines(credentialListItems([row()], 'vi')[0], t), [{ kind: 'issuer', text: `Mã nơi cấp ${ID}` }]);
+    assert.deepEqual(issuerLines(credentialListItems([row()], 'vi')[0], t), [{ kind: 'issuer', text: `Mã định danh nơi cấp ${ID}` }]);
   });
 
   it('shows no name for a document that failed its checks, is revoked, suspended or expired, or whose state is not read yet', () => {
@@ -84,7 +84,7 @@ describe('the CertNet name of a DID-path issuer: what the screens show', () => {
     // The SDK's issuerName is the trust list\'s (null on the DID path); even a wrong one is not the CertNet name.
     const view = credentialDetailView(details({ issuerName: 'Tên tự khai', issuerDisplayName: null }), 'vi');
     assert.equal(view.issuerDisplayName, null);
-    assert.deepEqual(issuerLines(view, t), [{ kind: 'issuer', text: `Mã nơi cấp ${ID}` }]);
+    assert.deepEqual(issuerLines(view, t), [{ kind: 'issuer', text: `Mã định danh nơi cấp ${ID}` }]);
     const request = { matches: [{ credentialId: 'd', vct: VCT.diploma, issuerName: 'Tên tự khai', trustPath: 'did', issuerDid: DID, claimSets: [] }] };
     assert.equal(documentChoices(request, { d: ISS }, 'vi', { d: 'verified' })[0].issuerDisplayName, null);
     // The offer's own display name never becomes the name of the received document.
@@ -102,7 +102,7 @@ describe('the CertNet name of a DID-path issuer: what the screens show', () => {
     const received = receiveReducer(accepting, { type: 'accepted', result: { ok: true, credentialId: 'c', vct: VCT.diploma, issuerName: null, issuerDid: DID, issuerDisplayName: NAME, status: 'valid' } });
     assert.equal(received.issuerDisplayName, NAME);
     const lines = issuerLines(issuerViewOf({ ...received, status: 'verified' }, 'vi'), t);
-    assert.deepEqual([lines[0].text, lines[2].text], [NAME, `Mã nơi cấp ${ID}`]);
+    assert.deepEqual([lines[0].text, lines[2].text], [NAME, `Mã định danh nơi cấp ${ID}`]);
     // Not checked yet (status unknown) still shows it; a receipt without a name shows none.
     assert.equal(issuerViewOf({ ...received, status: 'unknown' }, 'vi').issuerDisplayName, NAME);
     assert.equal(receiveReducer(accepting, { type: 'accepted', result: { ok: true, credentialId: 'c', vct: VCT.diploma, issuerName: null, issuerDid: DID, issuerDisplayName: null, status: 'valid' } }).issuerDisplayName, null);
@@ -157,7 +157,7 @@ describe('the wording: the new lines and "issuer not recognised" on the DID path
   it('names where the name comes from, in Vietnamese with diacritics and in English', () => {
     assert.equal(t('wallet.trustPath.nameFromCertNet'), 'Tên do bên công nhận ghi trên CertNet');
     assert.match(translate('en', 'wallet.trustPath.nameFromCertNet'), /CertNet/);
-    assert.match(t('wallet.trustPath.nameNotUnique'), /trùng.*luôn hiện kèm mã của nơi cấp/);
+    assert.match(t('wallet.trustPath.nameNotUnique'), /trùng.*luôn hiện kèm mã định danh của nơi cấp/);
     // With no name the line that says why there is none is true whatever the cause (CertNet silent, no name recorded).
     assert.equal(/chưa ghi tên/.test(t('wallet.trustPath.didNoName')), false);
     for (const key of ['wallet.detail.waitingCertNet', 'wallet.present.checkingSlow']) {

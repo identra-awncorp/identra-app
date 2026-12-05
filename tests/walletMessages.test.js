@@ -20,6 +20,7 @@ const ALL_CODES = [...new Set([...Object.values(ErrorCodes), ...APP_CODES, ...PE
 /** Whitepaper rule: none of these may reach a person. */
 const TECHNICAL = /sd-jwt|\bjwt\b|nonce|certificate|chứng thư|status ?list|did:|\bvct\b|openid|token|x509|hash|thumbprint|\bcnf\b|disclosure/i;
 const TECHNICAL_CASED = /\bDID\b|\bVC\b|[A-Z]{3,}_[A-Z_]+/;
+const UX004_APPROVED_TERMS = new Set(['wallet.trustPath.x509', 'wallet.trustPath.x509Body', 'wallet.trustPath.fullIdLabel']);
 
 const flatten = (tree, prefix = '') =>
   Object.entries(tree).flatMap(([k, v]) => (v && typeof v === 'object' ? flatten(v, `${prefix}${k}.`) : [[`${prefix}${k}`, v]]));
@@ -116,7 +117,8 @@ describe('wallet code → sentence tables', () => {
     for (const mod of [viModule, enModule]) {
       const locale = mod.default ?? mod.vi ?? mod.en;
       const copy = [...flatten(locale.wallet, 'wallet.'), ...flatten(locale.settings.backup, 'settings.backup.'), ...flatten(locale.identity.detail.statuses, 'statuses.')];
-      for (const [key, text] of copy) assert.equal(TECHNICAL.test(text) || TECHNICAL_CASED.test(text), false, `${key}: "${text}"`);
+      // UX-004 (approved terms table): these three labels carry the approved names "chứng thư số" / "digital certificate" and "Decentralized ID (DID)".
+      for (const [key, text] of copy) if (!UX004_APPROVED_TERMS.has(key)) assert.equal(TECHNICAL.test(text) || TECHNICAL_CASED.test(text), false, `${key}: "${text}"`);
     }
   });
 
@@ -129,27 +131,28 @@ describe('wallet code → sentence tables', () => {
     // A bad request is about the requester's code: never "the issuer's signature", never "altered".
     for (const code of ['CERT_EXPIRED', 'ALG_NOT_ALLOWED', 'REQUEST_INVALID']) {
       const view = presentationFailureView(code, 'resolve');
-      assert.equal(vi(view.sentenceKey), 'Mã của bên yêu cầu không hợp lệ. Giấy tờ của bạn không bị ảnh hưởng và chưa có gì được gửi.', code);
+      assert.equal(vi(view.sentenceKey), 'Mã của bên kiểm tra không hợp lệ. Giấy tờ của bạn không bị ảnh hưởng và chưa có gì được gửi.', code);
       assert.equal(vi(view.titleKey), 'Mã này không dùng được', code);
     }
     // A code that may be forged says not to share through it (UX-037), and differs from the plain "bad code" text.
     for (const code of ['SIGNATURE_INVALID', 'CERT_CHAIN_UNTRUSTED', 'CLIENT_ID_MISMATCH']) {
       const view = presentationFailureView(code, 'resolve');
-      assert.equal(vi(view.sentenceKey), 'Không xác nhận được đây là mã của bên yêu cầu. Đừng chia sẻ giấy tờ qua mã này. Chưa có gì được gửi.', code);
-      assert.equal(translate('en', view.sentenceKey), 'We could not confirm this code is from the requester. Do not share documents through it. Nothing has been sent.', code);
+      assert.equal(vi(view.sentenceKey), 'Không xác nhận được đây là mã của bên kiểm tra. Đừng chia sẻ giấy tờ qua mã này. Chưa có gì được gửi.', code);
+      assert.equal(translate('en', view.sentenceKey), 'We could not confirm this code is from the verifier. Do not share documents through it. Nothing has been sent.', code);
       assert.equal(vi(view.titleKey), 'Mã này không dùng được', code);
       assert.notEqual(view.action, 'retry', `${code}: the button stays "scan their code again"`);
     }
     for (const code of Object.keys(presentationSentenceKeys)) {
       for (const stage of ['resolve', 'submit']) {
         const view = presentationFailureView(code, stage);
-        const text = `${vi(view.titleKey)} ${vi(view.sentenceKey)}`;
+        // UX-004: the approved CertNet description names "nơi cấp" (it says what CertNet is, not that the issuer is at fault).
+        const text = `${vi(view.titleKey)} ${vi(view.sentenceKey)}`.replace('CertNet (sổ đăng ký nơi cấp, bản thử nghiệm)', 'CertNet');
         assert.equal(/nơi cấp|bị sửa/.test(text) && !['KEY_INVALIDATED', 'KEY_NOT_FOUND'].includes(code), false, `${stage} ${code}: "${text}"`);
       }
     }
     // After "Chia sẻ": delivery, and a way forward.
     const lost = presentationFailureView('NETWORK_ERROR', 'submit');
-    assert.equal(vi(lost.sentenceKey), 'Có thể bên yêu cầu chưa nhận được. Hãy quét lại mã của họ để gửi lại.');
+    assert.equal(vi(lost.sentenceKey), 'Có thể bên kiểm tra chưa nhận được. Hãy quét lại mã của họ để chia sẻ lại.');
     assert.equal(lost.action, 'scan-again');
     const refused = presentationFailureView('VERIFIER_ERROR', 'submit');
     assert.equal(/chưa nhận được câu trả lời/.test(vi(refused.sentenceKey)), false, 'the request reached them');
@@ -174,9 +177,9 @@ describe('wallet code → sentence tables', () => {
     const view = presentationFailureView('DID_RESOLUTION_UNAVAILABLE', 'submit');
     assert.deepEqual([view.code, view.action, view.titleKey, view.sentenceKey], ['DID_RESOLUTION_UNAVAILABLE', 'retry', 'wallet.presentTitles.notCheckedYet', 'wallet.presentErrors.submit.DID_RESOLUTION_UNAVAILABLE']);
     assert.equal(MAYBE_SENT_CODES.has('DID_RESOLUTION_UNAVAILABLE'), false);
-    assert.equal(translate('vi', view.titleKey), 'Bên yêu cầu chưa kiểm tra được giấy tờ — thử lại sau');
-    assert.match(translate('vi', view.sentenceKey), /đã nhận thông tin bạn gửi\. Họ cho biết chưa kiểm tra được vì chưa liên hệ được CertNet.*Sau ít phút, bấm Gửi lại để gửi lại đúng những thông tin này/);
-    assert.match(translate('en', view.sentenceKey), /received what you sent\. They say they could not check it yet because they could not reach CertNet.*tap Send again to send exactly the same/);
+    assert.equal(translate('vi', view.titleKey), 'Bên kiểm tra chưa kiểm tra được giấy tờ — thử lại sau');
+    assert.match(translate('vi', view.sentenceKey), /đã nhận thông tin bạn gửi\. Họ cho biết chưa kiểm tra được vì chưa liên hệ được CertNet.*Sau ít phút, bấm Chia sẻ lại để chia sẻ lại đúng những thông tin này/);
+    assert.match(translate('en', view.sentenceKey), /received what you sent\. They say they could not check it yet because they could not reach CertNet.*tap Share again to share exactly the same/);
     // The wallet has only the requester's word for why: never stated as a fact.
     assert.equal(/vì họ chưa liên hệ|because it could not reach/.test(`${translate('vi', view.sentenceKey)} ${translate('en', view.sentenceKey)}`), false);
     assert.notEqual(translate('en', view.titleKey), view.titleKey);

@@ -219,7 +219,7 @@ describe('credential display metadata', () => {
     assert.equal(credentialStatusFromVault('suspended'), 'suspended');
     assert.equal(credentialStatusFromVault('unavailable'), 'unknown');
     assert.equal(credentialStatusFromVault(null), 'unknown');
-    assert.equal(translate('vi', `common.status.${credentialStatusFromVault(null)}`), 'Chưa kiểm được trạng thái');
+    assert.equal(translate('vi', `common.status.${credentialStatusFromVault(null)}`), 'Chưa kiểm tra được trạng thái');
   });
 });
 

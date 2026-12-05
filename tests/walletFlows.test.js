@@ -79,8 +79,8 @@ describe('receive flow', () => {
     assert.equal(receiveReducer(initialReceiveState, { type: 'device-checked', ready: true, restored: false }).phase, 'resolving');
     assert.equal(receiveReducer(initialReceiveState, { type: 'device-checked', ready: false, restored: false }).phase, 'device-not-ready');
     const vi = ['needsRestoreTitle', 'needsRestoreBody', 'needsRestoreCodeSafe'].map((k) => translate('vi', `wallet.receive.${k}`)).join(' ');
-    assert.equal(vi, 'Điện thoại này vừa được khôi phục Hãy dọn giấy tờ cũ trước khi nhận giấy tờ mới. Mã nhận của bạn chưa được dùng.');
-    assert.equal(translate('vi', 'wallet.receive.openRestore'), 'Mở Khôi phục giấy tờ');
+    assert.equal(vi, 'Điện thoại này vừa được khôi phục Hãy dọn giấy tờ cũ trước khi nhận giấy tờ mới. Mã nhận giấy tờ của bạn chưa được dùng.');
+    assert.equal(translate('vi', 'wallet.receive.openRestore'), 'Xin cấp lại giấy tờ');
     assert.notEqual(translate('en', 'wallet.receive.openRestore'), 'wallet.receive.openRestore');
   });
 
@@ -94,7 +94,7 @@ describe('receive flow', () => {
     const spent = receiveReducer(accepting, { type: 'accepted', result: failed('ISSUER_ERROR', false, true) });
     for (const s of [initialReceiveState, ready, consent, accepting, consentAgain, received, spent, { phase: 'needs-restore' }]) assert.equal(leaveNeedsConfirmation(s), false, s.phase);
     for (const locale of ['vi', 'en']) for (const k of ['leaveTitle', 'leaveBody', 'leaveStay', 'leaveGo']) assert.notEqual(translate(locale, `wallet.receive.${k}`), `wallet.receive.${k}`, `${locale} ${k}`);
-    assert.deepEqual(['leaveTitle', 'leaveBody', 'leaveStay', 'leaveGo'].map((k) => translate('vi', `wallet.receive.${k}`)), ['Rời màn này?', 'Mã nhận đã được dùng. Nếu rời đi, giấy tờ chưa được lưu và bạn phải xin trường mã mới.', 'Ở lại', 'Rời đi']);
+    assert.deepEqual(['leaveTitle', 'leaveBody', 'leaveStay', 'leaveGo'].map((k) => translate('vi', `wallet.receive.${k}`)), ['Rời màn này?', 'Mã nhận giấy tờ đã được dùng. Nếu rời đi, giấy tờ chưa được lưu và bạn phải xin trường mã mới.', 'Ở lại', 'Rời đi']);
   });
 
   it('shows why a code cannot be opened, and lets a network failure be retried', () => {
@@ -479,19 +479,19 @@ describe('DID trust path (ADR-0020): receipt, views and re-check results', () =>
       const id = did.split(':').pop();
       assert.equal(issuerIdText(id, 'complete'), id);
       assert.equal(issuerViewOf({ issuerUri: ISS, issuerName: null, trustPath: 'did', issuerDid: did }, 'vi').issuerName, id);
-      assert.equal(issuerText(issuerViewOf({ issuerUri: ISS, issuerName: null, trustPath: 'did', issuerDid: did }, 'vi'), t), `Mã nơi cấp ${id}`);
+      assert.equal(issuerText(issuerViewOf({ issuerUri: ISS, issuerName: null, trustPath: 'did', issuerDid: did }, 'vi'), t), `Mã định danh nơi cấp ${id}`);
     }
     // Dense: whole up to 41 characters, else the first 20 and last 20 around "…".
     assert.equal(issuerIdText('x'.repeat(41), 'dense'), 'x'.repeat(41));
     const long = LONG.split(':').pop();
     assert.equal(issuerIdText(long, 'dense'), `${long.slice(0, 20)}…${long.slice(-20)}`);
-    assert.equal(issuerText({ trustPath: 'did', issuerName: long }, t, 'dense'), 'Mã nơi cấp truongdaihocbachkhoa…in-2024-ba8c41f7e2d9');
+    assert.equal(issuerText({ trustPath: 'did', issuerName: long }, t, 'dense'), 'Mã định danh nơi cấp truongdaihocbachkhoa…in-2024-ba8c41f7e2d9');
     // The reviewer's look-alike pairs (same first 8 and last 6 characters) read differently on every surface.
     for (const [a, b] of [['truongdaihocbachkhoahanoi', 'truongdakemchatluongahanoi'], ['a1b2c3d4e5f67890', 'a1b2c3ffffff7890']]) {
       for (const surface of ['complete', 'dense']) {
         const [ta, tb] = [a, b].map((id) => issuerText(issuerViewOf({ issuerUri: ISS, issuerName: null, trustPath: 'did', issuerDid: `did:certnet:mainnet:${id}` }, 'vi'), t, surface));
         assert.notEqual(ta, tb, `${surface}: ${a} / ${b}`);
-        assert.deepEqual([ta, tb], [`Mã nơi cấp ${a}`, `Mã nơi cấp ${b}`]);
+        assert.deepEqual([ta, tb], [`Mã định danh nơi cấp ${a}`, `Mã định danh nơi cấp ${b}`]);
       }
     }
     assert.equal(issuerText({ trustPath: 'x509', issuerName: 'Trường Mẫu' }, t, 'dense'), 'Trường Mẫu');
@@ -500,7 +500,7 @@ describe('DID trust path (ADR-0020): receipt, views and re-check results', () =>
   it('names how the issuer is looked up, never whether the check passed (the status pill says that), and flags a test network', () => {
     const t = (key, p) => translate('vi', key, p);
     const en = (key) => translate('en', key);
-    assert.equal(t(trustPathKey({ trustPath: 'x509', issuerDid: null })), 'Nơi cấp nhận diện qua chứng nhận số');
+    assert.equal(t(trustPathKey({ trustPath: 'x509', issuerDid: null })), 'Nơi cấp nhận diện qua chứng thư số');
     assert.equal(t(trustPathKey({ trustPath: 'did', issuerDid: DID })), 'Nơi cấp tra cứu qua CertNet');
     assert.equal(t(trustPathKey({ trustPath: 'did', issuerDid: DID_TEST })), 'Nơi cấp tra cứu qua CertNet (mạng thử nghiệm)');
     assert.equal(en(trustPathKey({ trustPath: 'did', issuerDid: DID })), 'Issuer looked up through CertNet');

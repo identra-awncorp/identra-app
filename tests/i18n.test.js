@@ -88,16 +88,35 @@ describe('i18n translate', () => {
   });
 
   it('defines credential status labels used by dynamic status keys', () => {
-    assert.equal(translate('vi', 'common.status.verified'), 'Đã xác minh');
+    assert.equal(translate('vi', 'common.status.verified'), 'Hợp lệ');
     assert.equal(translate('vi', 'common.status.pending'), 'Đang chờ xác nhận');
     assert.equal(translate('vi', 'common.status.expired'), 'Đã hết hạn');
-    assert.equal(translate('en', 'common.status.verified'), 'Verified');
+    assert.equal(translate('en', 'common.status.verified'), 'Valid');
     assert.equal(translate('en', 'common.status.pending'), 'Pending confirmation');
     assert.equal(translate('en', 'common.status.expired'), 'Expired');
-    assert.equal(translate('vi', 'common.status.revoked'), 'Đã bị thu hồi');
-    assert.equal(translate('vi', 'common.status.suspended'), 'Đang tạm ngưng');
-    assert.equal(translate('vi', 'common.status.unknown'), 'Chưa kiểm được trạng thái');
-    assert.equal(translate('en', 'common.status.unknown'), 'Status not checked yet');
+    assert.equal(translate('vi', 'common.status.revoked'), 'Đã thu hồi');
+    assert.equal(translate('vi', 'common.status.suspended'), 'Đang tạm dừng');
+    assert.equal(translate('vi', 'common.status.unknown'), 'Chưa kiểm tra được trạng thái');
+    assert.equal(translate('en', 'common.status.unknown'), 'Status could not be checked');
+  });
+
+  it('UX-004: the retired names of the approved terms table do not come back in the app copy', () => {
+    const texts = (locale) => flattenKeys(locale).map((key) => key.split('.').reduce((node, part) => node[part], locale)).filter((v) => typeof v === 'string');
+    const banned = {
+      vi: [/tạm ngưng/, /[Đđ]ã bị thu hồi/, /Đã được Identra xác nhận/, /[Bb]ên yêu cầu/, /[Bb]ên xác minh/, /Không qua kiểm tra/, /Chưa kiểm được/, /Mã nơi cấp/,
+        /Kiểm tra lần cuối/, /chứng nhận số/, /danh sách đơn vị/, /Khôi phục giấy tờ/, /SSI/, /\bChat\b/, /Gửi lại(?! mã| sau)/],
+      en: [/digital ID/, /[Rr]equester/, /Send again/, /SSI/, /Confirmed by Identra/, /Failed its checks/, /Status not checked yet/, /Restore documents/],
+    };
+    for (const [name, locale] of [['vi', vi], ['en', en]]) {
+      for (const text of texts(locale)) for (const re of banned[name]) assert.equal(re.test(text), false, `${name}: ${re} in "${text}"`);
+    }
+    assert.equal(translate('vi', 'wallet.restore.headerTitle'), 'Xin cấp lại giấy tờ');
+    assert.equal(translate('en', 'wallet.restore.headerTitle'), 'Ask for your documents again');
+    assert.equal(translate('vi', 'wallet.present.sendAgain'), 'Chia sẻ lại');
+    assert.equal(translate('vi', 'wallet.detail.checkedOn', { date: 'X' }), 'Lần kiểm tra gần nhất ngày X');
+    assert.equal(translate('vi', 'wallet.detail.recentShares'), 'Lịch sử chia sẻ');
+    assert.equal(translate('vi', 'common.status.invalid'), 'Không hợp lệ');
+    assert.equal(translate('vi', 'wallet.trustPath.issuerId', { id: 'X' }), 'Mã định danh nơi cấp X');
   });
 
   it('labels every QR scan kind used by the scan history', () => {

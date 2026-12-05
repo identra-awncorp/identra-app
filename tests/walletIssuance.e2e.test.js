@@ -281,7 +281,7 @@ describe('the app wallet receives a diploma from a DID issuer through CertNet (A
     const NAME = world.gateway.state.displayName;
     assert.equal(typeof NAME, 'string');
     const shownAtReceipt = issuerViewOf({ ...box.state, status: 'verified' }, 'vi');
-    assert.deepEqual(issuerLines(shownAtReceipt, t).map((l) => l.text), [NAME, 'Tên do bên công nhận ghi trên CertNet', `Mã nơi cấp ${issuerIdOf(did)}`]);
+    assert.deepEqual(issuerLines(shownAtReceipt, t).map((l) => l.text), [NAME, 'Tên do bên công nhận ghi trên CertNet', `Mã định danh nơi cấp ${issuerIdOf(did)}`]);
 
     const id = box.state.credentialId;
     const opened = async () => {
@@ -298,7 +298,7 @@ describe('the app wallet receives a diploma from a DID issuer through CertNet (A
       world.gateway.state.displayName = unusable;
       view = await opened();
       assert.equal(view.issuerDisplayName, null, JSON.stringify(unusable));
-      assert.deepEqual(issuerLines(view, t), [{ kind: 'issuer', text: `Mã nơi cấp ${issuerIdOf(did)}` }]);
+      assert.deepEqual(issuerLines(view, t), [{ kind: 'issuer', text: `Mã định danh nơi cấp ${issuerIdOf(did)}` }]);
     }
     // The name is asked for each time, never kept: a new name shows, and CertNet unreachable shows none (not the last one).
     world.gateway.state.displayName = 'Tên mới của nơi cấp';
