@@ -25,15 +25,15 @@ export const en = {
     search: 'Search',
     share: 'Share',
     endOfContent: 'End of content',
-    verified: 'Verified',
+    verified: 'Valid',
     status: {
-      verified: 'Verified',
-      invalid: 'Failed its checks',
+      verified: 'Valid',
+      invalid: 'Not valid',
       pending: 'Pending confirmation',
       expired: 'Expired',
       revoked: 'Revoked',
       suspended: 'Suspended',
-      unknown: 'Status not checked yet',
+      unknown: 'Status could not be checked',
     },
   },
   app: {
@@ -882,11 +882,11 @@ export const en = {
     detail: {
       statuses: {
         invalid: {
-          label: 'Failed its checks',
+          label: 'Not valid',
           description: 'This document no longer passes its checks.',
         },
         verified: {
-          label: 'Verified',
+          label: 'Valid',
           description: 'The issuer says this document is valid.',
         },
         pending: {
@@ -906,7 +906,7 @@ export const en = {
           description: 'The issuer has suspended this document. Contact them if you need to use it.',
         },
         unknown: {
-          label: 'Status not checked yet',
+          label: 'Status could not be checked',
           description: 'The wallet could not reach the issuer last time. Try again when you are online.',
         },
       },
