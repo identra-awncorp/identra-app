@@ -2042,6 +2042,8 @@ export const vi = {
       lead: 'Kiểm tra lại nơi cấp và loại giấy tờ trước khi nhận.',
       documentLabel: 'Giấy tờ',
       issuerLabel: 'Nơi cấp',
+      // CertNet issuer without a name: the line under it is the web address of the server that sent the offer.
+      senderLabel: 'Máy chủ gửi',
       issuerChecked: 'Ví sẽ kiểm tra nơi cấp này có được công nhận trước khi lưu.',
       issuerCheckedCertNet: 'Nơi cấp sẽ được kiểm tra qua CertNet khi bạn nhận giấy tờ.',
       issuerCheckedCertNetTest: 'Nơi cấp sẽ được kiểm tra qua CertNet (mạng thử nghiệm) khi bạn nhận giấy tờ.',
@@ -2161,7 +2163,7 @@ export const vi = {
       KEY_NOT_FOUND: 'Không tìm thấy khóa của giấy tờ này trên điện thoại.',
       SKIPPED: 'Một bước kiểm tra chưa được thực hiện.',
       OFFER_INVALID: 'Đây không phải mã nhận giấy tờ mà ví dùng được. Hãy quét đúng mã QR do nơi cấp đưa.',
-      TRUST_PATH_UNSUPPORTED: 'Nơi cấp cho biết giấy tờ của họ được kiểm tra qua CertNet, theo cách mà phiên bản ứng dụng này không dùng, nên ví này không nhận được giấy tờ này.',
+      TRUST_PATH_UNSUPPORTED: 'Nơi cấp cho biết giấy tờ của họ được kiểm tra qua CertNet, theo cách mà phiên bản ứng dụng này không dùng, nên ví này không nhận được giấy tờ này. Hãy cập nhật ứng dụng Identra, hoặc hỏi trường.',
       URL_NOT_ALLOWED: 'Mã này dẫn tới một địa chỉ không an toàn nên ví không mở.',
       TX_CODE_WRONG: 'Mã PIN không khớp. Kiểm tra mã PIN đi kèm mã QR rồi nhập lại.',
       TX_CODE_REQUIRED: 'Nơi cấp cần mã PIN đi kèm mã QR. Nhập mã PIN rồi bấm Nhận giấy tờ.',

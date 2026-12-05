@@ -234,7 +234,7 @@ export function ReceiveCredentialScreen({
                   <Building2 color={colors.textSecondary} size={24} strokeWidth={1.8} />
                 </View>
                 <View style={styles.flex}>
-                  <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t('wallet.receive.issuerLabel')}</Text>
+                  <Text style={[walletStyles.meta, { color: colors.textSecondary }]}>{t(view.issuerName === null ? 'wallet.receive.senderLabel' : 'wallet.receive.issuerLabel')}</Text>
                   {view.issuerName === null ? (
                     // CertNet issuer: its own name is not shown (CertNet records none); its web address, then how it will be checked.
                     <>

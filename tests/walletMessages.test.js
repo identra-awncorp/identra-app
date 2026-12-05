@@ -84,11 +84,17 @@ describe('wallet code → sentence tables', () => {
     assert.equal(presentationFailureView('TRUST_PATH_UNSUPPORTED', 'resolve').sentenceKey, 'wallet.presentErrors.other');
   });
 
+  it('labels the web address of a nameless CertNet sender as the sending server, not the issuer (UX-038-b)', () => {
+    assert.equal(translate('vi', 'wallet.receive.senderLabel'), 'Máy chủ gửi');
+    assert.equal(translate('en', 'wallet.receive.senderLabel'), 'Sending server');
+    assert.notEqual(translate('vi', 'wallet.receive.senderLabel'), translate('vi', 'wallet.receive.issuerLabel'));
+  });
+
   it('says what is known when a CertNet issuer cannot be received: the issuer\'s own statement, never that it is registered or that the QR code is fine', () => {
     const view = failureView('TRUST_PATH_UNSUPPORTED');
     const [vi, en] = ['vi', 'en'].map((l) => translate(l, view.sentenceKey));
-    assert.equal(vi, 'Nơi cấp cho biết giấy tờ của họ được kiểm tra qua CertNet, theo cách mà phiên bản ứng dụng này không dùng, nên ví này không nhận được giấy tờ này.');
-    assert.equal(en, 'The issuer says its documents are checked through CertNet in a way this version of the app does not use, so this wallet cannot receive this document.');
+    assert.equal(vi, 'Nơi cấp cho biết giấy tờ của họ được kiểm tra qua CertNet, theo cách mà phiên bản ứng dụng này không dùng, nên ví này không nhận được giấy tờ này. Hãy cập nhật ứng dụng Identra, hoặc hỏi trường.');
+    assert.equal(en, 'The issuer says its documents are checked through CertNet in a way this version of the app does not use, so this wallet cannot receive this document. Update the Identra app, or ask the school.');
     for (const text of [vi, en]) assert.equal(/đăng ký|registered|QR/i.test(text), false, text);
   });
 

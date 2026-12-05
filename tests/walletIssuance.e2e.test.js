@@ -387,7 +387,7 @@ describe('the app wallet receives a diploma from a DID issuer through CertNet (A
     const { box } = await receiveScreen(phone.wallet, qr);
     assert.deepEqual([box.state.phase, box.state.failure.code, box.state.failure.action], ['resolve-failed', 'TRUST_PATH_UNSUPPORTED', 'scan-again']);
     assert.equal(translate('vi', box.state.failure.titleKey), 'Ví chưa nhận được giấy tờ này');
-    assert.equal(translate('vi', box.state.failure.sentenceKey), 'Nơi cấp cho biết giấy tờ của họ được kiểm tra qua CertNet, theo cách mà phiên bản ứng dụng này không dùng, nên ví này không nhận được giấy tờ này.');
+    assert.equal(translate('vi', box.state.failure.sentenceKey), 'Nơi cấp cho biết giấy tờ của họ được kiểm tra qua CertNet, theo cách mà phiên bản ứng dụng này không dùng, nên ví này không nhận được giấy tờ này. Hãy cập nhật ứng dụng Identra, hoặc hỏi trường.');
     assert.ok(listener.requests.length > 0, 'the offer and metadata were read');
     assert.equal(listener.requests.some((r) => r.includes('token')), false, 'the code was not spent');
     assert.deepEqual(keysOf(phone), []);
