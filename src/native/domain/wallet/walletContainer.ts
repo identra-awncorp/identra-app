@@ -27,6 +27,7 @@ import {
 import {
   base64Decode,
   createCertNetDidResolver,
+  createCertNetStatusLists,
   createCertNetTrustRegistry,
   VCT,
   type CertNetNetwork,
@@ -315,6 +316,8 @@ export function createWallet(deps: WalletDependencies): Wallet {
             trustRegistry: createCertNetTrustRegistry({ gatewayUrl: deps.certNet.gatewayUrl, network: deps.certNet.network, fetch: deps.certNet.fetch }),
             // An offer declaring an identifier of another CertNet network is refused at resolve, before the PIN (TRUST_PATH_UNSUPPORTED).
             network: deps.certNet.network,
+            // A credential whose status is a list on CertNet is checked there (same gateway); a gateway that does not answer is "could not be checked".
+            statusLists: createCertNetStatusLists({ gatewayUrl: deps.certNet.gatewayUrl, network: deps.certNet.network, fetch: deps.certNet.fetch }),
           },
         }
       : {}),

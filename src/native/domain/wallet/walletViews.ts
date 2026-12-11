@@ -1,5 +1,5 @@
 // What the wallet screens show, computed from SDK results. Pure: no React, no i18n hook.
-import type { CredentialDetails, ResolvedOffer } from '@identra/sdk-app';
+import type { CredentialDetails, ResolvedOffer, ResolvedPresentation } from '@identra/sdk-app';
 import type { Check } from '@identra/sdk-core';
 
 import type { I18nKey } from '../../i18n';
@@ -119,6 +119,18 @@ export function issuerLines(v: IssuerView, t: (key: I18nKey, params?: Record<str
   const issuer: IssuerLine = { kind: 'issuer', text: issuerText(v, t, surface) };
   if (v.trustPath !== 'did' || v.issuerDisplayName === null) return [issuer];
   return [{ kind: 'name', text: v.issuerDisplayName }, { kind: 'note', text: t('wallet.trustPath.nameFromCertNet') }, issuer];
+}
+
+/**
+ * The lines under "X wants to see your document" for a verifier recognised through CertNet (client_id
+ * `decentralized_identifier:<did>`): the name from the CertNet trust registry with the note on who wrote it,
+ * then the complete DID (the name is not unique, as for an issuer). A verifier with no registry name has
+ * `ten` = its DID, so only the DID line. X.509 verifiers and untrusted ones: none, as before.
+ */
+export function verifierLines(verifier: ResolvedPresentation['verifier'], t: (key: I18nKey, params?: Record<string, string>) => string): IssuerLine[] {
+  if (!verifier.trusted || verifier.did === undefined) return [];
+  const id: IssuerLine = { kind: 'issuer', text: t('wallet.trustPath.verifierId', { id: issuerIdText(verifier.did, 'complete') }) };
+  return verifier.ten === verifier.did ? [id] : [{ kind: 'note', text: t('wallet.trustPath.nameFromCertNet') }, id];
 }
 
 /** Whether the identifier belongs to a CertNet test network (local or testnet), which the screens say. */

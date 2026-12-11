@@ -331,8 +331,12 @@ const presentationTitleKeys: Record<PresentationStage, { byCode: Partial<Record<
  * sentence says what to do with the document). Also at resolve: the same QR opened again once its
  * sends are used up (REQUEST_INVALID) is that ending, not "this code is not valid".
  */
-export function presentationFailureView(code: unknown, stage: PresentationStage, o: { delivered?: boolean; maybeSent?: boolean; notSent?: boolean } = {}): FailureView {
+export function presentationFailureView(code: unknown, stage: PresentationStage, o: { delivered?: boolean; maybeSent?: boolean; notSent?: boolean; didVerifier?: boolean } = {}): FailureView {
   const base = failureView(code);
+  // A DID verifier CertNet cannot be asked about: "could not be checked", nothing was sent (resolve is before any sharing).
+  if (stage === 'resolve' && !o.delivered && (base.code === 'DID_RESOLUTION_UNAVAILABLE' || (o.didVerifier && base.code === 'TRUST_LIST_UNAVAILABLE'))) {
+    return { code: base.code, action: 'retry', titleKey: 'wallet.presentTitles.checkLater', sentenceKey: 'wallet.presentErrors.didVerifierUnavailable', detailKey: null };
+  }
   // The SDK says the answer certainly never left the phone (offline): the consent stays usable, nothing was sent (LG-07).
   if (o.notSent && base.code === 'NETWORK_ERROR') {
     return { code: base.code, action: 'retry', titleKey: 'wallet.presentTitles.notSent', sentenceKey: o.delivered ? 'wallet.presentErrors.submit.NETWORK_NOT_SENT_AGAIN' : 'wallet.presentErrors.submit.NETWORK_NOT_SENT', detailKey: null };

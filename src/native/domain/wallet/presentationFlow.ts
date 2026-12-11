@@ -11,8 +11,13 @@ import type { FlowSession } from './walletFlows';
 import { failureCodeOfError, MAYBE_SENT_CODES, presentationFailureView, type FailureCode, type FailureView } from './walletMessages';
 import { issuerViewOf, type IssuerView, type Locale } from './walletViews';
 
+/** The QR's client_id is `decentralized_identifier:<did>`: a verifier recognised through CertNet, not Identra's list. */
+export function isDidVerifierQr(qrText: string): boolean {
+  return (new URLSearchParams(qrText.slice(qrText.indexOf('?') + 1)).get('client_id') ?? '').startsWith('decentralized_identifier:');
+}
+
 /** Resolve failures after which no consent UI may appear: the wallet could not establish who is asking. */
-export const RETRY_LATER_CODES: ReadonlySet<FailureCode> = new Set(['TRUST_LIST_UNAVAILABLE', 'NETWORK_ERROR', 'VERIFIER_ERROR', 'DEVICE_LOCKED', 'USER_CANCELLED', 'STORAGE_ERROR']);
+export const RETRY_LATER_CODES: ReadonlySet<FailureCode> = new Set(['TRUST_LIST_UNAVAILABLE', 'DID_RESOLUTION_UNAVAILABLE', 'NETWORK_ERROR', 'VERIFIER_ERROR', 'DEVICE_LOCKED', 'USER_CANCELLED', 'STORAGE_ERROR']);
 
 /**
  * Submit failures that leave the person on the consent screen with the same selection: nothing was sent
@@ -110,8 +115,9 @@ export type PresentEvent =
   /**
    * `nowMs`: a request already past its expiry is expired from the start, not from the first tick.
    * `sent`: this QR's history entry of a delivered share (`sentShareOf`), if any.
+   * `didVerifier`: the QR's client_id is a CertNet DID (`isDidVerifierQr`), so "could not be checked" names CertNet.
    */
-  | { type: 'resolved'; result: { ok: true; request: ResolvedPresentation } | WalletFailure | { ok: false; code: FailureCode }; nowMs: number; sent?: SentShare | null }
+  | { type: 'resolved'; result: { ok: true; request: ResolvedPresentation } | WalletFailure | { ok: false; code: FailureCode }; nowMs: number; sent?: SentShare | null; didVerifier?: boolean }
   | { type: 'statuses'; statuses: Record<string, CredentialStatus> }
   | { type: 'select-document'; credentialId: string }
   | { type: 'select-claim-set'; index: number }
@@ -207,7 +213,7 @@ export function presentReducer(state: PresentState, event: PresentEvent): Presen
       if (!result.ok) {
         // The same QR once its sends are used up: the history says it was sent, so not "this code is not valid".
         if (sent && result.code === 'REQUEST_INVALID') return closedAfterDelivery(sent.credentialId, sent.maybeSent);
-        const failure = presentationFailureView(result.code, 'resolve');
+        const failure = presentationFailureView(result.code, 'resolve', { didVerifier: event.didVerifier });
         return { phase: 'refused', failure, retryLater: RETRY_LATER_CODES.has(failure.code) };
       }
       const request = result.request;

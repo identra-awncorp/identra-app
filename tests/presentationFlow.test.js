@@ -14,6 +14,7 @@ const {
   purposeText,
   recheckOfferedStatuses,
   RETRY_LATER_CODES,
+  isDidVerifierQr,
   secondsLeft,
   shareBlock,
 } = require('../.tmp-test/src/native/domain/wallet/presentationFlow');
@@ -54,6 +55,19 @@ describe('sharing: resolving', () => {
       assert.equal(presentReducer(s, { type: 'retry' }).phase, 'resolving');
     }
     assert.ok(RETRY_LATER_CODES.has('DEVICE_LOCKED'), 'resolve will propagate key-store codes soon');
+  });
+
+  it('a DID verifier CertNet did not answer for is "could not be checked": retry, nothing sent, CertNet named', () => {
+    const DID_QR = 'openid4vp://?client_id=decentralized_identifier%3Adid%3Acertnet%3Atestnet%3Aabc&request_uri=https%3A%2F%2Fv.example.vn%2Frequest%2Fr1';
+    assert.deepEqual([isDidVerifierQr(DID_QR), isDidVerifierQr(QR)], [true, false]);
+    for (const [code, didVerifier] of [['DID_RESOLUTION_UNAVAILABLE', true], ['DID_RESOLUTION_UNAVAILABLE', false], ['TRUST_LIST_UNAVAILABLE', true]]) {
+      const s = presentReducer(initialPresentState, { type: 'resolved', result: fail(code), nowMs: NOW, didVerifier });
+      assert.deepEqual([s.phase, s.retryLater, s.failure.action, s.failure.titleKey, s.failure.sentenceKey], ['refused', true, 'retry', 'wallet.presentTitles.checkLater', 'wallet.presentErrors.didVerifierUnavailable'], `${code} ${didVerifier}`);
+    }
+    assert.match(t('wallet.presentErrors.didVerifierUnavailable'), /CertNet chưa trả lời.*Chưa có gì được gửi/);
+    assert.match(translate('en', 'wallet.presentErrors.didVerifierUnavailable'), /CertNet did not answer.*Nothing was sent/);
+    // An X.509 request keeps Identra's list wording.
+    assert.equal(presentReducer(initialPresentState, { type: 'resolved', result: fail('TRUST_LIST_UNAVAILABLE'), nowMs: NOW }).failure.sentenceKey, 'wallet.presentErrors.TRUST_LIST_UNAVAILABLE');
     const hard = presentReducer(initialPresentState, { type: 'resolved', result: fail('CLIENT_ID_MISMATCH'), nowMs: NOW });
     assert.equal(presentReducer(hard, { type: 'retry' }), hard, 'an unusable code is not retried');
   });

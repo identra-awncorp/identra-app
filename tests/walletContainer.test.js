@@ -256,6 +256,11 @@ describe('DID trust path configuration and names (ADR-0020)', () => {
     assert.equal(calls, 0);
   });
 
+  it('gives the wallet status lists on CertNet from the same gateway, network and fetch as the resolver', () => {
+    const src = require('node:fs').readFileSync(require.resolve('../src/native/domain/wallet/walletContainer.ts'), 'utf8');
+    assert.match(src, /statusLists: createCertNetStatusLists\(\{ gatewayUrl: deps\.certNet\.gatewayUrl, network: deps\.certNet\.network, fetch: deps\.certNet\.fetch \}\)/);
+  });
+
   it('never gives a DID-path document the name remembered for its issuer URL', async () => {
     const phone = createPhone();
     phone.plain.set('identra.wallet.issuer-names.v1', JSON.stringify({ [ISSUER_A]: 'Đại học A' }));

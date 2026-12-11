@@ -19,6 +19,7 @@ import {
   secondsLeft,
   sentShareOf,
   shareBlock,
+  isDidVerifierQr,
   type ClaimSetChoice,
   type ConsentField,
   type PresentEvent,
@@ -28,7 +29,7 @@ import {
 } from '../../../domain/wallet/presentationFlow';
 import type { WalletApi, WalletCredentialSummary } from '../../../domain/wallet/walletContainer';
 import { failureCodeOfError, MAYBE_SENT_CODES } from '../../../domain/wallet/walletMessages';
-import { formatWalletDate, issuerLines, issuerPortalUrl, MASKED_VALUE, trustPathKey, type Locale } from '../../../domain/wallet/walletViews';
+import { formatWalletDate, issuerLines, issuerPortalUrl, MASKED_VALUE, trustPathKey, verifierLines, type Locale } from '../../../domain/wallet/walletViews';
 import { useI18n, type I18nKey } from '../../../i18n';
 import type { AppColors } from '../../../theme';
 import { border, radius, spacing, typography } from '../../../theme';
@@ -110,7 +111,7 @@ export function PresentCredentialScreen({
   // Resolve the request; leaving the screen before it was answered declines it (no network).
   useEffect(() => {
     let live = true;
-    const resolved = (result: Extract<PresentEvent, { type: 'resolved' }>['result']) => live && dispatch({ type: 'resolved', result, nowMs: Date.now(), sent: sentShareOf(storedRef.current.history, qrText, storedRef.current.shareLocks) });
+    const resolved = (result: Extract<PresentEvent, { type: 'resolved' }>['result']) => live && dispatch({ type: 'resolved', result, nowMs: Date.now(), sent: sentShareOf(storedRef.current.history, qrText, storedRef.current.shareLocks), didVerifier: isDidVerifierQr(qrText) });
     wallet.presentations
       .resolve(qrText)
       .then(resolved)
@@ -403,6 +404,7 @@ function ConsentBody({
             <Countdown colors={colors} seconds={left} />
           </View>
           <Text style={[walletStyles.title, styles.title, { color: colors.text }]}>{t('wallet.present.wantsToSee', { name: trusted.ten })}</Text>
+          <IssuerLines colors={colors} lines={verifierLines(request.verifier, t)} />
           {purpose ? (
             <Text style={[walletStyles.lead, { color: colors.textSecondary }]}>
               {t('wallet.present.purposeLabel')}: {purpose}

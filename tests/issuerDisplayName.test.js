@@ -8,7 +8,7 @@ const { describe, it } = require('node:test');
 
 const { VCT } = require('@identra/sdk-core');
 const { detailReducer, initialDetailState, initialReceiveState, receiveReducer } = require('../.tmp-test/src/native/domain/wallet/walletFlows');
-const { credentialDetailView, credentialListItems, issuerLines, issuerViewOf, NAME_STATES, offerView } = require('../.tmp-test/src/native/domain/wallet/walletViews');
+const { credentialDetailView, credentialListItems, issuerLines, issuerViewOf, NAME_STATES, offerView, verifierLines } = require('../.tmp-test/src/native/domain/wallet/walletViews');
 const { documentChoices } = require('../.tmp-test/src/native/domain/wallet/presentationFlow');
 const { withIssuerNames } = require('../.tmp-test/src/native/domain/wallet/walletContainer');
 const { failureView } = require('../.tmp-test/src/native/domain/wallet/walletMessages');
@@ -150,6 +150,20 @@ describe('the CertNet name of a DID-path issuer: what the screens show', () => {
     assert.equal(opened.credential.issuerDisplayName, NAME);
     assert.deepEqual(writes, []);
     assert.equal('issuerDisplayName' in (await wallet.list())[0], false, 'a later list carries none');
+  });
+});
+
+describe('a verifier recognised through CertNet on the share consent', () => {
+  const VDID = 'did:certnet:testnet:7c1d9e02aa';
+  it('shows the CertNet name (the title), the note on who wrote it and the complete DID', () => {
+    const lines = verifierLines({ trusted: true, ten: 'Nhà tuyển dụng A', did: VDID }, t);
+    assert.deepEqual(lines, [{ kind: 'note', text: t('wallet.trustPath.nameFromCertNet') }, { kind: 'issuer', text: `Mã định danh bên kiểm tra ${VDID}` }]);
+    assert.equal(translate('en', 'wallet.trustPath.verifierId', { id: VDID }), `Verifier ID ${VDID}`);
+  });
+  it('with no registry name (ten is the DID) only the DID line; X.509 and untrusted verifiers add nothing', () => {
+    assert.deepEqual(verifierLines({ trusted: true, ten: VDID, did: VDID }, t).map((l) => l.kind), ['issuer']);
+    assert.deepEqual(verifierLines({ trusted: true, ten: 'Nhà Tuyển Dụng', maToChuc: 'VATVN-1' }, t), []);
+    assert.deepEqual(verifierLines({ trusted: false }, t), []);
   });
 });
 

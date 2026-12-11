@@ -45,7 +45,8 @@ describe('wallet code → sentence tables', () => {
     assert.equal(vi(checkSentenceKeys.did_resolution), 'Không xác minh được nơi cấp qua CertNet.');
     const unavailable = failureView('DID_RESOLUTION_UNAVAILABLE', [{ id: 'did_resolution', ok: false, code: 'DID_RESOLUTION_UNAVAILABLE' }]);
     assert.deepEqual([unavailable.action, vi(unavailable.sentenceKey)], ['retry', 'CertNet chưa trả lời nên ví chưa xác minh được nơi cấp. Hãy thử lại khi có mạng.']);
-    assert.equal(presentationFailureView('DID_RESOLUTION_UNAVAILABLE', 'resolve').sentenceKey, 'wallet.presentErrors.other');
+    // A verifier CertNet cannot answer for, at resolve: "could not be checked", nothing was sent.
+    assert.equal(presentationFailureView('DID_RESOLUTION_UNAVAILABLE', 'resolve').sentenceKey, 'wallet.presentErrors.didVerifierUnavailable');
 
     const x509 = (failed) => [{ id: 'certificate_chain', ok: true, code: null }, failed];
     const did = (failed) => [{ id: 'did_resolution', ok: true, code: null }, failed];
@@ -183,8 +184,6 @@ describe('wallet code → sentence tables', () => {
     // The wallet has only the requester's word for why: never stated as a fact.
     assert.equal(/vì họ chưa liên hệ|because it could not reach/.test(`${translate('vi', view.sentenceKey)} ${translate('en', view.sentenceKey)}`), false);
     assert.notEqual(translate('en', view.titleKey), view.titleKey);
-    // Before "Chia sẻ" the code keeps its generic sentence; "check later" says the requester could not be checked, which is not this.
-    assert.equal(presentationFailureView('DID_RESOLUTION_UNAVAILABLE', 'resolve').sentenceKey, 'wallet.presentErrors.other');
   });
 
   it('after a delivered share, a key failure on the resend keeps its own message (request the document again), not "the request is closed"', () => {
